@@ -2,967 +2,352 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#030207">
-<title>For You 🌹</title>
-
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>For You</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-html,body{
- width:100%;height:100%;overflow:hidden;
- background:#030207;color:white;
- font-family:monospace;
-}
-#app{position:fixed;inset:0}
-canvas{display:block;width:100%;height:100%}
-
-.sky{
- position:absolute;inset:0;
- background:
- radial-gradient(ellipse at 50% 40%,#181020 0%,#090610 38%,#030207 80%);
- pointer-events:none;
-}
-.moon{
- position:absolute;
- width:clamp(135px,34vw,255px);
- aspect-ratio:1;
- border-radius:50%;
- left:50%;top:22%;
- transform:translate(-50%,-50%);
- background:
- radial-gradient(circle at 28% 35%,#888 0 2%,transparent 3%),
- radial-gradient(circle at 68% 57%,#999 0 3%,transparent 4%),
- radial-gradient(circle at 45% 75%,#777 0 5%,transparent 6%),
- radial-gradient(circle at 35% 30%,#eee,#b9b9b9 50%,#686868);
- box-shadow:
- 0 0 12px #aaa,
- 0 0 40px #aaa8,
- 0 0 100px #7775;
- opacity:.8;
-}
-.moon:after{
- content:"";position:absolute;inset:0;border-radius:50%;
- background:radial-gradient(circle at 70% 70%,transparent 35%,#2225);
-}
-
-#title{
- position:absolute;top:6%;width:100%;
- text-align:center;z-index:3;
- pointer-events:none;
- opacity:0;
- animation:titleIn 2s 1s forwards;
-}
-#title h1{
- font-family:Georgia,serif;
- font-size:clamp(20px,5vw,36px);
- font-weight:normal;
- letter-spacing:5px;
- color:#e9b7bd;
- text-shadow:0 0 20px #d62c46;
-}
-#title p{
- margin-top:10px;
- font-size:9px;letter-spacing:4px;
- color:#a99aa8;
-}
-@keyframes titleIn{to{opacity:.85}}
-
-#codePanel{
- position:absolute;bottom:0;left:0;
- width:100%;height:18%;
- z-index:4;overflow:hidden;
- padding:20px 6%;
- background:linear-gradient(
- to bottom,transparent,#030207 30%,#030207
- );
- pointer-events:none;
-}
-#codeText{
- color:#8c737b;
- font-size:clamp(8px,1.5vw,11px);
- line-height:1.65;
- white-space:pre-wrap;
- text-shadow:0 0 8px #a52d42;
- opacity:.7;
-}
-#status{
- position:absolute;bottom:19%;
- left:50%;transform:translateX(-50%);
- font-size:9px;letter-spacing:3px;
- color:#c8a1a5;
- z-index:5;white-space:nowrap;
- opacity:.7;
-}
-#vignette{
- position:absolute;inset:0;z-index:2;
- pointer-events:none;
- background:radial-gradient(
- ellipse,transparent 40%,#0009 100%
- );
-}
-#loading{
- position:absolute;inset:0;z-index:10;
- background:#030207;
- display:flex;align-items:center;
- justify-content:center;
- flex-direction:column;
- gap:14px;
- transition:opacity 1.2s;
-}
-#loading span{
- font-family:Georgia,serif;
- letter-spacing:4px;color:#e7a6b0;
- font-size:19px;
-}
-#loading small{
- color:#88717d;font-size:9px;
- letter-spacing:3px;
-}
+html,body{height:100%;overflow:hidden;background:#0a0503}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block}
+#codeWrap{position:fixed;left:0;right:0;bottom:0;height:27vh;z-index:5;
+  background:#000;padding:8px 10px;overflow:hidden;pointer-events:none}
+#dev{font:600 13px system-ui;color:#f3f4f6;margin-bottom:6px}
+#code{white-space:pre;font:10.5px/1.6 "Courier New",monospace;color:#d1d5db}
+#code .ln{color:#4b5563}
+#code .kw{color:#f472b6}
+#code .num{color:#fbbf24}
+#code .fn{color:#fde68a}
 </style>
 </head>
-
 <body>
-<div id="app">
- <div class="sky"></div>
- <div class="moon"></div>
+<canvas id="scene"></canvas>
+<div id="codeWrap"><div id="dev">golden_rose.dev</div><div id="code"></div></div>
+<script>
+const cv=document.getElementById('scene'),ctx=cv.getContext('2d');
+let W,H;
+function resize(){W=innerWidth;H=innerHeight;
+  const DPR=Math.min(devicePixelRatio||1,1.6);
+  cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);}
+addEventListener('resize',resize);resize();
 
- <div id="title">
-  <h1>For Someone Special</h1>
-  <p>A LITTLE GIFT FROM MY HEART</p>
- </div>
+// canvas kecil = sumber piksel mosaic
+const SW=170,SH=205;
+const src=document.createElement('canvas');src.width=SW;src.height=SH;
+const s=src.getContext('2d',{willReadFrequently:true});
+const R=Math.random;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const ez=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
+const lerp=(a,b,t)=>a+(b-a)*t;
 
- <div id="vignette"></div>
+// posisi mawar di buket
+const roses=[];
+[[85,52,17],[58,62,15],[112,62,15],[40,82,14],[72,84,16],[100,84,16],[130,82,14],
+ [55,106,15],[85,108,17],[115,106,15],[70,128,13],[100,128,13],[85,76,15]]
+ .forEach(r=>roses.push({x:r[0],y:r[1],r:r[2],ph:R()*6.28}));
 
- <div id="status">PREPARING SOMETHING SPECIAL</div>
-
- <div id="codePanel">
-  <pre id="codeText"></pre>
- </div>
-
- <div id="loading">
-  <span>Preparing Your Rose</span>
-  <small>PLEASE WAIT...</small>
- </div>
-</div>
-
-<script type="importmap">
-{
- "imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
- }
-}
-</script>
-
-<script type="module">
-import * as THREE from "three";
-
-const app=document.getElementById("app");
-const status=document.getElementById("status");
-
-const scene=new THREE.Scene();
-scene.fog=new THREE.FogExp2(0x030207,.018);
-
-const camera=new THREE.PerspectiveCamera(
- 42,innerWidth/innerHeight,.1,100
-);
-camera.position.set(0,.1,12.5);
-camera.lookAt(0,-.35,0);
-
-const renderer=new THREE.WebGLRenderer({
- antialias:true,
- alpha:true,
- powerPreference:"high-performance"
-});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
-renderer.setSize(innerWidth,innerHeight);
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.35;
-app.appendChild(renderer.domElement);
-
-// LIGHTS
-scene.add(new THREE.AmbientLight(0x777080,1.8));
-
-const moonLight=new THREE.DirectionalLight(0xc5c6ff,2.5);
-moonLight.position.set(-4,5,5);
-scene.add(moonLight);
-
-const frontLight=new THREE.PointLight(0xff263e,65,18);
-frontLight.position.set(0,1,5);
-scene.add(frontLight);
-
-const goldLight=new THREE.PointLight(0xffbd62,35,12);
-goldLight.position.set(3,-2,3);
-scene.add(goldLight);
-
-// STARFIELD
-const starPositions=[];
-const starSizes=[];
-
-for(let i=0;i<1600;i++){
- starPositions.push(
-  (Math.random()-.5)*28,
-  (Math.random()-.5)*20,
-  -Math.random()*15
- );
- starSizes.push(Math.random());
-}
-
-const starGeo=new THREE.BufferGeometry();
-starGeo.setAttribute(
- "position",
- new THREE.Float32BufferAttribute(starPositions,3)
-);
-
-const starMat=new THREE.PointsMaterial({
- color:0xe9d9e6,
- size:.025,
- transparent:true,
- opacity:.8,
- sizeAttenuation:true
-});
-
-const stars=new THREE.Points(starGeo,starMat);
-scene.add(stars);
-
-// MAIN GROUP
-const bouquet=new THREE.Group();
-scene.add(bouquet);
-
-// MATERIALS
-const redMaterials=[
- new THREE.MeshStandardMaterial({
-  color:0x79000d,roughness:.4,side:THREE.DoubleSide
- }),
- new THREE.MeshStandardMaterial({
-  color:0xa50016,roughness:.36,side:THREE.DoubleSide
- }),
- new THREE.MeshStandardMaterial({
-  color:0xd40b27,roughness:.32,side:THREE.DoubleSide
- }),
- new THREE.MeshStandardMaterial({
-  color:0xf12b42,roughness:.38,side:THREE.DoubleSide
- })
-];
-
-const greenMat=new THREE.MeshStandardMaterial({
- color:0x16462a,roughness:.8,side:THREE.DoubleSide
-});
-
-const goldMat=new THREE.MeshStandardMaterial({
- color:0xd8a647,
- metalness:.78,
- roughness:.25,
- emissive:0x442400,
- emissiveIntensity:.35
-});
-
-const blackMat=new THREE.MeshStandardMaterial({
- color:0x09080d,
- metalness:.3,
- roughness:.32,
- side:THREE.DoubleSide
-});
-
-const ribbonMat=new THREE.MeshStandardMaterial({
- color:0x9d071c,
- metalness:.3,
- roughness:.3,
- side:THREE.DoubleSide
-});
-
-// REAL CURVED PETAL GEOMETRY
-function createPetalGeometry(){
- const vertices=[];
- const indices=[];
- const uCount=12;
- const vCount=18;
-
- for(let i=0;i<=uCount;i++){
-  const u=i/uCount;
-
-  for(let j=0;j<=vCount;j++){
-   const v=j/vCount;
-
-   const width=
-    Math.pow(Math.sin(Math.PI*v),.7)*
-    (.13+.12*v);
-
-   const x=(u-.5)*2*width;
-   const y=v*.78;
-   const z=
-    Math.sin(v*Math.PI)*.11+
-    Math.pow(Math.abs(u-.5)*2,2)*.13-
-    v*v*.08;
-
-   vertices.push(x,y,z);
+function drawRose(x,y,r,grow,ph){
+  if(grow<=0)return;
+  const rr=r*ez(grow);
+  s.fillStyle='#7f1d1d';s.beginPath();s.arc(x,y,rr,0,6.29);s.fill();
+  for(let i=5;i>=1;i--){
+    const f=i/5;
+    s.fillStyle=['#450a0a','#7f1d1d','#991b1b','#b91c1c','#dc2626','#f87171'][i];
+    s.beginPath();
+    s.arc(x+Math.cos(ph+i*1.3)*rr*.14,y+Math.sin(ph+i*1.3)*rr*.14,rr*f,0,6.29);
+    s.fill();
+    s.strokeStyle='rgba(69,10,10,.85)';s.lineWidth=1.4;
+    s.beginPath();s.arc(x,y,rr*f,ph+i,ph+i+4.2);s.stroke();
   }
- }
+  s.fillStyle='#450a0a';s.beginPath();s.arc(x,y,rr*.16,0,6.29);s.fill();
+  s.strokeStyle='rgba(254,202,202,.7)';s.lineWidth=1;
+  s.beginPath();s.arc(x-rr*.2,y-rr*.25,rr*.55,3.4,5.2);s.stroke();
+}
 
- for(let i=0;i<uCount;i++){
-  for(let j=0;j<vCount;j++){
-   const a=i*(vCount+1)+j;
-   const b=a+vCount+1;
-
-   indices.push(a,b,a+1);
-   indices.push(b,b+1,a+1);
+function drawEnvelope(t){
+  const open=ez((t-1.3)/0.8);           // flap membuka
+  const x=22,y=52,w=126,h=82;
+  // badan amplop
+  s.fillStyle='#e8dcc4';s.fillRect(x,y,w,h);
+  s.fillStyle='#dfd0ae';
+  s.beginPath();s.moveTo(x,y+h);s.lineTo(x+w/2,y+h*.42);s.lineTo(x+w,y+h);s.fill();
+  s.strokeStyle='#b91c1c';s.lineWidth=1.6;
+  s.strokeRect(x+2,y+2,w-4,h-4);
+  s.beginPath();
+  s.moveTo(x,y);s.lineTo(x+w/2,y+h*.52);s.lineTo(x+w,y);
+  s.moveTo(x,y+h);s.lineTo(x+w/2,y+h*.45);s.lineTo(x+w,y+h);
+  s.stroke();
+  // bagian dalam merah saat flap terbuka
+  if(open>0){
+    s.fillStyle='#b91c1c';
+    s.beginPath();s.moveTo(x,y);s.lineTo(x+w,y);s.lineTo(x+w/2,y+h*.52);s.fill();
+    const glow=s.createRadialGradient(x+w/2,y+18,2,x+w/2,y+18,46);
+    glow.addColorStop(0,'rgba(254,215,170,'+(.95*open)+')');
+    glow.addColorStop(1,'rgba(254,215,170,0)');
+    s.fillStyle=glow;s.fillRect(x,y-50,w,110);
+    // flap terangkat ke atas
+    const fh=h*.62*open;
+    s.fillStyle='#dc2626';
+    s.beginPath();s.moveTo(x,y);s.lineTo(x+w,y);s.lineTo(x+w/2,y-fh);s.fill();
+    s.fillStyle='rgba(255,255,255,.35)';
+    for(let i=0;i<26;i++){
+      const fx=x+8+((i*37)%(w-16)),fy=y-4-((i*23)%Math.max(1,fh-8));
+      if(fy>y-fh+6){s.beginPath();s.arc(fx,fy,1.6,0,6.29);s.fill();}
+    }
+    s.strokeStyle='#fca5a5';s.lineWidth=1.4;
+    s.beginPath();s.moveTo(x,y);s.lineTo(x+w/2,y-fh);s.lineTo(x+w,y);s.stroke();
+  }else{
+    // flap tertutup
+    s.fillStyle='#efe3cb';
+    s.beginPath();s.moveTo(x,y);s.lineTo(x+w,y);s.lineTo(x+w/2,y+h*.55);s.fill();
+    s.strokeStyle='#b91c1c';
+    s.beginPath();s.moveTo(x,y);s.lineTo(x+w/2,y+h*.55);s.lineTo(x+w,y);s.stroke();
   }
- }
-
- const geo=new THREE.BufferGeometry();
- geo.setAttribute(
-  "position",
-  new THREE.Float32BufferAttribute(vertices,3)
- );
- geo.setIndex(indices);
- geo.computeVertexNormals();
- return geo;
+  // segel lilin, pecah & jatuh setelah detik 1.3
+  const split=ez((t-1.15)/0.7);
+  [-1,1].forEach(side=>{
+    const sx=x+w/2+side*split*16,sy=y+h*.52+split*split*52;
+    s.save();s.translate(sx,sy);s.rotate(side*split*.9);
+    s.fillStyle='#991b1b';
+    s.beginPath();
+    for(let i=0;i<10;i++){const a=i/10*6.283,rr=13+(i%2?2.5:-1);
+      s[i?'lineTo':'moveTo'](Math.cos(a)*rr,Math.sin(a)*rr);}
+    s.fill();
+    s.fillStyle='#dc2626';s.beginPath();s.arc(0,0,9.5,0,6.29);s.fill();
+    s.fillStyle='#7f1d1d';s.beginPath();s.arc(0,0,5.5,0,6.29);s.fill();
+    s.restore();
+  });
+  // hati kecil di bawah
+  s.fillStyle='#dc2626';
+  [38,52,118,132].forEach(hx=>{
+    const hy=y+h-11;
+    s.beginPath();s.arc(hx-2.4,hy,2.6,0,6.29);s.arc(hx+2.4,hy,2.6,0,6.29);s.fill();
+    s.beginPath();s.moveTo(hx-4.8,hy+1);s.lineTo(hx+4.8,hy+1);s.lineTo(hx,hy+7);s.fill();
+  });
 }
 
-const petalGeo=createPetalGeometry();
-
-// ROSE CREATION
-function createRose(x,y,z,size,rotation=0){
- const group=new THREE.Group();
- group.position.set(x,y,z);
- group.rotation.y=rotation;
- group.scale.setScalar(.001);
- bouquet.add(group);
-
- // dark center
- const center=new THREE.Mesh(
-  new THREE.SphereGeometry(.105,16,12),
-  redMaterials[0]
- );
- center.scale.set(1,.75,1);
- group.add(center);
-
- // spiral center petals
- for(let i=0;i<5;i++){
-  const p=new THREE.Mesh(
-   petalGeo,redMaterials[1]
-  );
-  const a=i*2.4;
-  p.position.set(
-   Math.cos(a)*.035,
-   .015,
-   Math.sin(a)*.035
-  );
-  p.rotation.set(
-   .15,
-   a,
-   -.55+i*.18
-  );
-  p.scale.set(.48,.55,.65);
-  group.add(p);
- }
-
- // outer layers
- const layers=[
-  {count:6,r:.07,h:.02,s:.66,mat:1},
-  {count:8,r:.14,h:.015,s:.85,mat:2},
-  {count:9,r:.24,h:-.015,s:1.05,mat:3},
-  {count:11,r:.35,h:-.07,s:1.17,mat:2}
- ];
-
- for(let l=0;l<layers.length;l++){
-  const layer=layers[l];
-
-  for(let i=0;i<layer.count;i++){
-   const a=(i/layer.count)*Math.PI*2+l*.42;
-
-   const p=new THREE.Mesh(
-    petalGeo,redMaterials[layer.mat]
-   );
-
-   p.position.set(
-    Math.cos(a)*layer.r,
-    layer.h,
-    Math.sin(a)*layer.r*.65
-   );
-
-   p.rotation.set(
-    .1+Math.random()*.12,
-    -a,
-    -.45+Math.random()*.12
-   );
-
-   p.scale.set(
-    layer.s,
-    layer.s,
-    layer.s
-   );
-
-   group.add(p);
+function drawBouquet(t){
+  const form=ez((t-4.2)/1.6);           // kertas terbentuk
+  const grow=ez((t-5.8)/2.0);           // mawar tumbuh
+  const bow=ez((t-10.6)/0.7);
+  if(form<=0)return;
+  s.save();s.globalAlpha=form;
+  // daun hijau
+  if(grow>0){
+    s.fillStyle='#14532d';
+    s.beginPath();s.ellipse(85,92,62*ez(grow+.25),56*ez(grow+.25),0,0,6.29);s.fill();
+    s.fillStyle='#166534';
+    for(let i=0;i<70;i++){
+      const a=i*2.4,d=18+((i*29)%44);
+      s.beginPath();
+      s.ellipse(85+Math.cos(a)*d,92+Math.sin(a)*d*.88,7,3.4,a,0,6.29);s.fill();
+    }
   }
- }
-
- return group;
-}
-
-// FLOWER POSITIONS
-const flowerPositions=[
- [-1.85,1.05,.1,.73],
- [-1.15,1.8,.3,.83],
- [-.38,2.05,.45,.91],
- [.42,2.04,.4,.93],
- [1.2,1.75,.3,.84],
- [1.9,1.05,.1,.73],
-
- [-2.2,.35,.1,.69],
- [-1.5,.75,.35,.81],
- [-.75,1,.5,.88],
- [0,1.1,.55,.91],
- [.78,.95,.5,.88],
- [1.55,.7,.35,.81],
- [2.2,.25,.1,.68],
-
- [-1.7,-.15,.2,.69],
- [-.95,-.05,.35,.76],
- [-.2,.05,.4,.83],
- [.6,0,.4,.82],
- [1.35,-.12,.2,.75]
-];
-
-const flowers=[];
-
-flowerPositions.forEach((f,i)=>{
- flowers.push({
-  mesh:createRose(f[0],f[1],f[2],f[3],i*.6),
-  size:f[3],
-  delay:1.5+i*.19
- });
-});
-
-// LEAVES
-for(let i=0;i<36;i++){
- const leaf=new THREE.Mesh(
-  new THREE.SphereGeometry(1,12,8),
-  greenMat
- );
-
- const a=Math.random()*Math.PI*2;
- const r=1.2+Math.random()*.9;
-
- leaf.position.set(
-  Math.cos(a)*r,
-  Math.random()*1.7-.3,
-  Math.sin(a)*.2
- );
-
- leaf.scale.set(.13,.42,.035);
- leaf.rotation.z=(Math.random()-.5)*1.5;
- leaf.rotation.y=a;
- bouquet.add(leaf);
-}
-
-// SMALL THORNS AND STEMS
-const stemMat=new THREE.MeshStandardMaterial({
- color:0x23492a,roughness:.8
-});
-
-for(let i=0;i<18;i++){
- const stem=new THREE.Mesh(
-  new THREE.CylinderGeometry(.025,.035,.85,7),
-  stemMat
- );
- stem.position.set(
-  (Math.random()-.5)*2,
-  -.85,
-  -.15
- );
- stem.rotation.z=(Math.random()-.5)*.35;
- bouquet.add(stem);
-}
-
-// WRAPPER GEOMETRY
-const wrapperGroup=new THREE.Group();
-bouquet.add(wrapperGroup);
-
-// front panels
-function createPanel(points,material){
- const shape=new THREE.Shape();
- shape.moveTo(points[0][0],points[0][1]);
-
- for(let i=1;i<points.length;i++){
-  shape.lineTo(points[i][0],points[i][1]);
- }
- shape.closePath();
-
- const geo=new THREE.ShapeGeometry(shape,12);
- const mesh=new THREE.Mesh(geo,material);
- wrapperGroup.add(mesh);
- return mesh;
-}
-
-// Main black folded wrapper
-createPanel([
- [-1.8,.55],
- [1.8,.55],
- [.9,-2.9],
- [0,-2.45],
- [-.9,-2.9]
-],blackMat).position.z=-.1;
-
-// Side folds
-createPanel([
- [-1.8,.55],
- [-2.5,-.2],
- [-.9,-2.9],
- [0,-2.45]
-],blackMat).position.z=-.14;
-
-createPanel([
- [1.8,.55],
- [2.5,-.2],
- [.9,-2.9],
- [0,-2.45]
-],blackMat).position.z=-.14;
-
-// Inner shadow
-createPanel([
- [-1.45,.3],
- [1.45,.3],
- [.7,-2.5],
- [0,-2.1],
- [-.7,-2.5]
-],new THREE.MeshStandardMaterial({
- color:0x111016,roughness:.5,side:THREE.DoubleSide
-})).position.z=-.05;
-
-// GOLD EDGE LINES
-function tube(points,radius=.025,material=goldMat){
- const curve=new THREE.CatmullRomCurve3(
-  points.map(p=>new THREE.Vector3(...p))
- );
- const mesh=new THREE.Mesh(
-  new THREE.TubeGeometry(curve,70,radius,6,false),
-  material
- );
- wrapperGroup.add(mesh);
- return mesh;
-}
-
-// Top gold zigzag rim
-const zig=[];
-for(let i=0;i<=64;i++){
- const x=-1.8+i/64*3.6;
- const y=.5+(i%2===0?0:-.19);
- zig.push([x,y,.12]);
-}
-tube(zig,.035);
-
-// Outer wrapper borders
-tube([
- [-1.8,.5,.13],
- [-2.5,-.2,.13],
- [-.9,-2.9,.13]
-],.028);
-
-tube([
- [1.8,.5,.13],
- [2.5,-.2,.13],
- [.9,-2.9,.13]
-],.028);
-
-// Golden decorative lines
-for(let i=0;i<9;i++){
- const x=-1.5+i*.37;
- tube([
-  [x,.2,.14],
-  [x*.72,-.8,.14],
-  [x*.45,-1.7,.14],
-  [x*.2,-2.65,.14]
- ],.012);
-}
-
-// GOLD SMALL DIAMONDS
-for(let i=0;i<8;i++){
- const x=-1.4+i*.4;
- const diamond=new THREE.Mesh(
-  new THREE.OctahedronGeometry(.065),
-  goldMat
- );
- diamond.position.set(x,-.35,.17);
- diamond.scale.set(.7,1.2,.3);
- wrapperGroup.add(diamond);
-}
-
-// RED RIBBON
-const ribbon=new THREE.Group();
-bouquet.add(ribbon);
-
-function ribbonMesh(points,width){
- const shape=new THREE.Shape();
- shape.moveTo(points[0][0],points[0][1]);
- shape.quadraticCurveTo(
-  points[1][0],points[1][1],
-  points[2][0],points[2][1]
- );
- shape.lineTo(points[3][0],points[3][1]);
- shape.quadraticCurveTo(
-  points[4][0],points[4][1],
-  points[5][0],points[5][1]
- );
- shape.closePath();
-
- const geo=new THREE.ShapeGeometry(shape,20);
- const mesh=new THREE.Mesh(geo,ribbonMat);
- mesh.position.z=.3;
- ribbon.add(mesh);
-}
-
-ribbonMesh([
- [-.12,-2.05],
- [-.65,-1.55],
- [-.85,-2.05],
- [-.7,-2.2],
- [-.3,-1.85],
- [-.12,-2.05]
-]);
-
-ribbonMesh([
- [.12,-2.05],
- [.65,-1.55],
- [.85,-2.05],
- [.7,-2.2],
- [.3,-1.85],
- [.12,-2.05]
-]);
-
-ribbonMesh([
- [-.12,-2.1],
- [0,-2.25],
- [.12,-2.1],
- [.12,-1.9],
- [0,-1.95],
- [-.12,-1.9]
-]);
-
-// ribbon tails
-const tail1=new THREE.Mesh(
- new THREE.BoxGeometry(.18,.85,.05),
- ribbonMat
-);
-tail1.position.set(-.3,-2.48,.31);
-tail1.rotation.z=.17;
-ribbon.add(tail1);
-
-const tail2=tail1.clone();
-tail2.position.x=.3;
-tail2.rotation.z=-.17;
-ribbon.add(tail2);
-
-// FLOATING PETALS
-const flying=[];
-const flyingMat=new THREE.MeshStandardMaterial({
- color:0xb90021,
- roughness:.35,
- side:THREE.DoubleSide
-});
-
-for(let i=0;i<75;i++){
- const p=new THREE.Mesh(
-  petalGeo,flyingMat
- );
-
- const s=.12+Math.random()*.2;
- p.scale.set(s,s,s);
-
- p.position.set(
-  (Math.random()-.5)*8,
-  (Math.random()-.5)*8,
-  Math.random()*3
- );
-
- p.userData={
-  speed:.25+Math.random()*.65,
-  sway:Math.random()*10,
-  rot:.3+Math.random()
- };
-
- scene.add(p);
- flying.push(p);
-}
-
-// PARTICLE BUILD SYSTEM
-const particleCount=2600;
-const particlePositions=new Float32Array(particleCount*3);
-const targets=new Float32Array(particleCount*3);
-const randomPositions=new Float32Array(particleCount*3);
-const particleDelays=new Float32Array(particleCount);
-
-for(let i=0;i<particleCount;i++){
- const a=Math.random()*Math.PI*2;
- const r=Math.random()*3.2;
-
- targets[i*3]=Math.cos(a)*r;
- targets[i*3+1]=(Math.random()-.5)*5;
- targets[i*3+2]=Math.sin(a)*.5;
-
- randomPositions[i*3]=(Math.random()-.5)*11;
- randomPositions[i*3+1]=(Math.random()-.5)*8;
- randomPositions[i*3+2]=-Math.random()*6;
-
- particlePositions[i*3]=randomPositions[i*3];
- particlePositions[i*3+1]=randomPositions[i*3+1];
- particlePositions[i*3+2]=randomPositions[i*3+2];
-
- particleDelays[i]=Math.random()*3;
-}
-
-const particleGeo=new THREE.BufferGeometry();
-particleGeo.setAttribute(
- "position",
- new THREE.BufferAttribute(particlePositions,3)
-);
-
-const particleMat=new THREE.PointsMaterial({
- color:0xffb6bd,
- size:.027,
- transparent:true,
- opacity:.8,
- blending:THREE.AdditiveBlending,
- depthWrite:false
-});
-
-const particles=new THREE.Points(particleGeo,particleMat);
-scene.add(particles);
-
-// GOLD SPARKLES
-const sparkles=[];
-
-for(let i=0;i<110;i++){
- const s=new THREE.Mesh(
-  new THREE.SphereGeometry(.018,6,6),
-  new THREE.MeshBasicMaterial({
-   color:0xffd27c,
-   transparent:true
-  })
- );
-
- s.position.set(
-  (Math.random()-.5)*5,
-  (Math.random()-.5)*6,
-  Math.random()*2
- );
-
- scene.add(s);
- sparkles.push(s);
-}
-
-// ANIMATION HELPERS
-const clock=new THREE.Clock();
-let elapsed=0;
-let lastTime=performance.now();
-
-function smooth(a){
- return a*a*(3-2*a);
-}
-
-function clamp(v){
- return Math.max(0,Math.min(1,v));
-}
-
-// ANIMATION LOOP
-function animate(now){
- requestAnimationFrame(animate);
-
- const dt=Math.min((now-lastTime)/1000,.04);
- lastTime=now;
- elapsed+=dt;
-
- const t=elapsed;
-
- // smooth bouquet entrance
- const mainReveal=smooth(clamp((t-.8)/5));
-
- bouquet.position.y=-.15+Math.sin(t*.7)*.045;
- bouquet.rotation.y=Math.sin(t*.25)*.045;
- bouquet.rotation.x=Math.sin(t*.35)*.018;
-
- // Flowers appear individually
- flowers.forEach((f,i)=>{
-  const progress=smooth(clamp((t-f.delay)/1.15));
-  const scale=f.size*progress;
-  f.mesh.scale.setScalar(scale);
-  f.mesh.rotation.z=Math.sin(t*.5+i)*.012;
- });
-
- // wrapper grows
- wrapperGroup.scale.set(
-  mainReveal,mainReveal,mainReveal
- );
-
- // ribbon reveal
- ribbon.scale.setScalar(
-  smooth(clamp((t-5)/2))
- );
-
- // particle formation
- const arr=particleGeo.attributes.position.array;
-
- for(let i=0;i<particleCount;i++){
-  const delay=particleDelays[i];
-  const progress=smooth(clamp((t-1-delay*.45)/4));
-
-  const index=i*3;
-
-  const targetX=targets[index];
-  const targetY=targets[index+1];
-  const targetZ=targets[index+2];
-
-  const startX=randomPositions[index];
-  const startY=randomPositions[index+1];
-  const startZ=randomPositions[index+2];
-
-  const sweep=Math.sin(t*2+i*.03)*.08;
-
-  arr[index]+=(startX+(targetX-startX)*progress+sweep-arr[index])*Math.min(1,dt*3);
-  arr[index+1]+=(startY+(targetY-startY)*progress-arr[index+1])*Math.min(1,dt*3);
-  arr[index+2]+=(startZ+(targetZ-startZ)*progress-arr[index+2])*Math.min(1,dt*3);
- }
-
- particleGeo.attributes.position.needsUpdate=true;
-
- // Particle fade
- particleMat.opacity=.8*(1-mainReveal*.4);
-
- // Floating petals
- flying.forEach((p,i)=>{
-  p.position.y-=p.userData.speed*dt;
-  p.position.x+=Math.sin(t+p.userData.sway)*dt*.35;
-  p.rotation.x+=dt*p.userData.rot;
-  p.rotation.y+=dt*.5;
-
-  if(p.position.y<-5){
-   p.position.y=5;
-   p.position.x=(Math.random()-.5)*8;
+  // kertas kraft
+  const paper=s.createLinearGradient(20,40,150,200);
+  paper.addColorStop(0,'#d9bd8f');paper.addColorStop(.5,'#c8a76f');paper.addColorStop(1,'#a97f4c');
+  s.fillStyle=paper;
+  s.beginPath();
+  s.moveTo(18,58);s.lineTo(46,34);s.lineTo(72,46);s.lineTo(98,34);s.lineTo(124,44);
+  s.lineTo(152,58);s.lineTo(122,128);s.lineTo(94,148);s.lineTo(108,196);
+  s.lineTo(85,186);s.lineTo(62,196);s.lineTo(76,148);s.lineTo(48,128);
+  s.closePath();s.fill();
+  // lipatan kertas
+  s.strokeStyle='rgba(120,82,40,.55)';s.lineWidth=1.3;
+  [[18,58],[46,34],[72,46],[98,34],[124,44],[152,58],[48,128],[122,128]].forEach(p=>{
+    s.beginPath();s.moveTo(85,150);s.lineTo(p[0],p[1]);s.stroke();
+  });
+  for(let i=-4;i<=4;i++){
+    s.beginPath();s.moveTo(85,152);s.lineTo(85+i*6,192);s.stroke();
   }
- });
-
- // Sparkles
- sparkles.forEach((s,i)=>{
-  const pulse=.4+.6*(.5+.5*Math.sin(t*2+i));
-  s.scale.setScalar(pulse);
- });
-
- // subtle stars movement
- stars.rotation.y=Math.sin(t*.08)*.025;
-
- // Camera movement
- camera.position.x=Math.sin(t*.18)*.09;
- camera.position.y=.1+Math.sin(t*.25)*.06;
- camera.lookAt(0,-.35,0);
-
- // Status
- if(t<3){
-  status.textContent="GATHERING LITTLE STARS...";
- }else if(t<6){
-  status.textContent="CREATING SOMETHING BEAUTIFUL...";
- }else if(t<9){
-  status.textContent="A ROSE IS BLOOMING...";
- }else{
-  status.textContent="MADE WITH LOVE 🌹";
- }
-
- renderer.render(scene,camera);
+  // bukaan atas kertas menimpa daun di tepi
+  s.fillStyle='#c8a76f';
+  s.beginPath();s.moveTo(18,58);s.lineTo(48,128);s.lineTo(76,148);s.lineTo(40,84);s.fill();
+  s.beginPath();s.moveTo(152,58);s.lineTo(122,128);s.lineTo(94,148);s.lineTo(130,84);s.fill();
+  // mawar
+  roses.forEach((r,i)=>drawRose(r.x,r.y,r.r,grow*1.5-i*.045,r.ph));
+  // pita
+  if(bow>0){
+    s.save();s.translate(85,154);s.scale(bow,bow);
+    s.fillStyle='#991b1b';
+    [-1,1].forEach(side=>{
+      s.beginPath();s.ellipse(side*19,-4,20,11,side*-.45,0,6.29);s.fill();
+      s.fillStyle='#dc2626';
+      s.beginPath();s.ellipse(side*18,-6,15,7.5,side*-.45,0,6.29);s.fill();
+      s.fillStyle='#b91c1c';
+      s.beginPath();s.moveTo(side*4,4);s.lineTo(side*17,34);s.lineTo(side*7,30);
+      s.lineTo(side*2,36);s.lineTo(0,6);s.fill();
+    });
+    s.fillStyle='#dc2626';s.beginPath();s.arc(0,-2,7,0,6.29);s.fill();
+    s.fillStyle='rgba(254,202,202,.8)';
+    s.beginPath();s.ellipse(-20,-10,8,2.6,-.5,0,6.29);s.fill();
+    s.beginPath();s.ellipse(20,-10,8,2.6,.5,0,6.29);s.fill();
+    s.restore();
+  }
+  s.restore();
 }
 
-// CODE ANIMATION
+// huruf beterbangan
+const glyphs=[];
+const chars='abdefhkmnrtvxy♥';
+for(let i=0;i<64;i++)glyphs.push({
+  ch:chars[i%chars.length],delay:i*.035,
+  ang:R()*6.28,reach:.08+R()*.42,spin:(R()<.5?-1:1)*(2+R()*3),
+  size:15+R()*22,col:['#fef3c7','#fda4af','#fbbf24','#fff'][i%4]});
+let petals=[];
+for(let i=0;i<70;i++)petals.push({x:R(),y:R(),s:2+R()*5,v:.25+R()*.6,ph:R()*6.28});
+
+// code ngetik
 const codeLines=[
-"import love from 'heart';",
-"const bouquet = new RoseGarden();",
-"",
-"function createRose(){",
-"  const petals = new PetalLayer(5);",
-"  const color = '#b80020';",
-"  return petals.bloom(color);",
-"}",
-"",
-"const flowers = [",
-"  'red rose', 'red rose',",
-"  'red rose', 'red rose',",
-"  'red rose', 'red rose'",
-"];",
-"",
-"function buildBouquet(){",
-"  addFlowers(flowers);",
-"  addLeaves('green');",
-"  addWrapper('black');",
-"  addGoldenDetails();",
-"  addRibbon('red');",
-"}",
-"",
-"function animation(){",
-"  particles.gather();",
-"  flowers.bloom();",
-"  petals.float();",
-"  lights.shimmer();",
-"}",
-"",
-"buildBouquet();",
-"animation();",
-"// A little gift for you."
-];
-
-let line=0;
-let char=0;
-let current="";
-const codeText=document.getElementById("codeText");
-
-function typeCode(){
- if(line>=codeLines.length){
-  line=0;
-  char=0;
-  current="";
-  codeText.textContent="";
- }
-
- const source=codeLines[line];
-
- if(char<source.length){
-  current+=source[char++];
-  codeText.textContent=current;
- }else{
-  current+="\n";
-  codeText.textContent=current;
-  line++;
-  char=0;
- }
-
- setTimeout(typeCode,28);
+"def wax_seal(point, seconds):",
+"    ring = np.exp(-((point.r - 0.18) / 0.10) ** 2)",
+"    height = 0.55 + 0.45 * ring + 0.8 * heart(points)",
+"    glow = smoothstep(0.2, 1.0, seconds)",
+"    return shade(points, height, tone=mix(WAX, EMBER, glow))",
+"def open_letter(letter, seconds):",
+"    fold = math.pi * ease_out_back(clamp((seconds - 1.3) / 0.7))",
+"    letter.seal.split(at=1.0, gravity=2.3)",
+"    letter.flap.rotate(axis=letter.top_edge, angle=fold)",
+"    letter.inside.light(WARM, power=math.sin(fold / 2) ** 2)",
+"def release(words, mouth, seconds):",
+"    for i, char in enumerate(words):",
+"        age = clamp((seconds - 1.7 - 0.02 * i) / 2.4)",
+"        spin = TAU * rng.uniform() + 4.2 * age * (-1) ** i",
+"        reach = rng.uniform(0.07, 0.42) * np.sin(age * math.pi / 2)",
+"        x = mouth.x + reach * np.cos(spin)",
+"        y = mouth.y + 0.6 * ease_out(age) + 0.38 * reach * np.sin(spin)",
+"        glyph(canvas, char, x, y, color=choice(CREAM, ROSE, AMBER))",
+"def letters_to_paper(cells, mouth, seconds):",
+"    order = cells.height + 0.25 * rng.random(len(cells))",
+"    path = ease_in_out(clamp((seconds - 3.4 - order) / 0.9))",
+"    swirl = np.sin(math.pi * path) * rng.uniform(0.1, 0.4)",
+"    pos = mix(mouth, cells.home, path[:, None])",
+"    pos += swirl[:, None] * direction(TAU * order + 4 * path)",
+"    return pos, mix(EMBER, cells.color, path[:, None] ** 2)",
+"def build_rose(center, radius, bloom):",
+"    twist = 1.5 * (1 - smoothstep(0, 1, bloom))",
+"    petal = spiral(center, radius, twist=twist)",
+"    return shade(petal, tone=mix(ROSE_DARK, ROSE, bloom))"];
+const codeEl=document.getElementById('code');
+function esc(x){return x.replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+function hi(line){
+  return esc(line)
+    .replace(/\b(def|for|in|return)\b/g,'<span class="kw">$1</span>')
+    .replace(/\b(\d+\.?\d*)\b/g,'<span class="num">$1</span>');
+}
+function drawCode(t){
+  const totalChars=codeLines.join('\n').length;
+  let budget=Math.floor(clamp(t/14.6,0,1)*totalChars);
+  const out=[];
+  for(let i=0;i<codeLines.length&&budget>0;i++){
+    const part=codeLines[i].slice(0,budget);
+    budget-=codeLines[i].length+1;
+    out.push('<span class="ln">'+(213+i)+'</span>  '+hi(part)+
+      (budget<=0?'<span style="background:#e5e7eb;color:#000"> </span>':''));
+  }
+  codeEl.innerHTML=out.slice(-11).join('\n');
 }
 
-// START
-function start(){
- document.getElementById("loading").style.opacity="0";
- setTimeout(()=>{
-  document.getElementById("loading").style.display="none";
- },1300);
+let start=performance.now();
+function loop(now){
+  let t=(now-start)/1000;
+  if(t>15.6){start=now;t=0;}
+  // latar coklat gelap hangat
+  const bg=ctx.createRadialGradient(W/2,H*.34,40,W/2,H*.4,H*.85);
+  const warm=ez((t-4)/3);
+  bg.addColorStop(0,'rgb('+(26+34*warm|0)+','+(12+10*warm|0)+',8)');
+  bg.addColorStop(1,'#050202');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  // bintang / debu cahaya
+  ctx.fillStyle='rgba(255,240,220,.75)';
+  for(let i=0;i<46;i++){
+    const x=((i*137)%100)/100*W,y=((i*89)%62)/100*H;
+    ctx.globalAlpha=.25+.55*Math.abs(Math.sin(now/1100+i));
+    ctx.fillRect(x,y,1.6,1.6);
+  }
+  ctx.globalAlpha=1;
 
- typeCode();
- requestAnimationFrame(animate);
+  // gambar scene ke canvas kecil, dengan zoom
+  s.clearRect(0,0,SW,SH);
+  let zoom=1;
+  if(t>8&&t<=9.6)zoom=1+ez((t-8)/1.6)*.85;
+  else if(t>9.6&&t<=11)zoom=1.85-ez((t-9.6)/1.4)*.85;
+  s.save();
+  s.translate(SW/2,SH*.46);s.scale(zoom,zoom);s.translate(-SW/2,-SH*.46);
+  const dissolve=ez((t-4.0)/1.4);
+  if(dissolve<1){
+    s.save();s.globalAlpha=1-dissolve;
+    drawEnvelope(t);s.restore();
+    if(dissolve>0){ // larut jadi partikel
+      s.globalCompositeOperation='destination-out';
+      for(let i=0;i<dissolve*900;i++)
+        s.fillRect(R()*SW,20+R()*150,2.4,2.4);
+      s.globalCompositeOperation='source-over';
+    }
+  }
+  drawBouquet(t);
+  s.restore();
+
+  // render mosaic: tiap piksel jadi titik
+  const img=s.getImageData(0,0,SW,SH).data;
+  const cell=Math.min(W*.94/SW,H*.60/SH);
+  const ox=(W-SW*cell)/2,oy=H*.055;
+  const fadeOut=t>15?1-(t-15)/.6:1;
+  ctx.globalAlpha=clamp(fadeOut,0,1);
+  for(let y=0;y<SH;y++){
+    for(let x=0;x<SW;x++){
+      const i=(y*SW+x)*4;
+      if(img[i+3]<40)continue;
+      ctx.fillStyle='rgb('+img[i]+','+img[i+1]+','+img[i+2]+')';
+      ctx.fillRect(ox+x*cell,oy+y*cell,cell*.86,cell*.86);
+    }
+  }
+  ctx.globalAlpha=1;
+
+  // huruf keluar dari amplop
+  const mx=W/2,my=oy+92*cell;
+  glyphs.forEach(g=>{
+    const age=clamp((t-1.7-g.delay)/2.6,0,1);
+    if(age<=0||age>=1)return;
+    const a=g.ang+g.spin*age;
+    const reach=g.reach*W*Math.sin(age*Math.PI/2);
+    const x=mx+Math.cos(a)*reach;
+    const y=my-ez(age)*H*.30+Math.sin(a)*reach*.55;
+    ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(a)*.7);
+    ctx.globalAlpha=Math.sin(age*Math.PI)*.95;
+    ctx.font='700 '+g.size+'px Georgia,serif';
+    ctx.fillStyle=g.col;ctx.shadowColor=g.col;ctx.shadowBlur=9;
+    ctx.fillText(g.ch,0,0);ctx.restore();
+  });
+  ctx.globalAlpha=1;
+
+  // kelopak / confetti merah setelah pita muncul
+  if(t>10.8){
+    ctx.fillStyle='rgba(220,38,38,.9)';
+    petals.forEach(p=>{
+      const y=((p.y+(t-10.8)*p.v*.07)%1)*H*.72;
+      const x=p.x*W+Math.sin(now/700+p.ph)*14;
+      ctx.save();ctx.translate(x,y);ctx.rotate(now/600+p.ph);
+      ctx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);ctx.restore();
+    });
+  }
+
+  // tulisan For you
+  if(t>11.9){
+    const reveal=ez((t-11.9)/1.1);
+    ctx.save();
+    ctx.beginPath();ctx.rect(0,H*.585,W*reveal,H*.1);ctx.clip();
+    ctx.font='italic 700 '+Math.min(W*.145,64)+'px "Brush Script MT","Segoe Script",cursive';
+    ctx.textAlign='center';
+    ctx.shadowColor='#f43f5e';ctx.shadowBlur=22;
+    ctx.fillStyle='#fda4af';
+    ctx.fillText('For you',W/2,H*.665);
+    ctx.shadowBlur=6;ctx.fillStyle='#ffe4e6';
+    ctx.fillText('For you',W/2,H*.665);
+    ctx.restore();
+  }
+  drawCode(t);
+  requestAnimationFrame(loop);
 }
-
-start();
-
-// RESIZE
-window.addEventListener("resize",()=>{
- camera.aspect=innerWidth/innerHeight;
- camera.updateProjectionMatrix();
-
- renderer.setSize(innerWidth,innerHeight);
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
-});
-
-// VISIBILITY PERFORMANCE
-document.addEventListener("visibilitychange",()=>{
- if(!document.hidden){
-  lastTime=performance.now();
- }
-});
-
+requestAnimationFrame(loop);
 </script>
 </body>
 </html>
