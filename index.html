@@ -37,18 +37,19 @@ const ez=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 const eio=x=>{x=clamp(x,0,1);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;};
 const lerp=(a,b,t)=>a+(b-a)*t;
 
-// ===== gambar tiap bentuk ke canvas kecil, lalu disampling jadi titik =====
 const SW=210,SH=254;
 const src=document.createElement('canvas');src.width=SW;src.height=SH;
 const s=src.getContext('2d',{willReadFrequently:true});
 const leaves=[];
-for(let i=0;i<560;i++){const a=R()*6.283,d=Math.sqrt(R());
-  leaves.push({x:105+Math.cos(a)*d*76,y:113+Math.sin(a)*d*68,a:R()*6.283,
+for(let i=0;i<640;i++){const a=R()*6.283,d=Math.sqrt(R());
+  leaves.push({x:105+Math.cos(a)*d*86,y:104+Math.sin(a)*d*66,a:R()*6.283,
     l:4.5+R()*7.5,w:1.8+R()*3,c:['#052e16','#14532d','#166534','#15803d','#1c7a3a'][i%5]});}
+// mawar: urutan mekar dari kanan ke kiri kaya di video
 const roses=[];
-[[105,64,21],[71,77,18],[139,77,18],[49,101,17],[89,104,20],[122,104,20],[161,101,17],
- [68,132,18],[105,134,21],[143,132,18],[87,159,16],[124,159,16],[105,94,18]]
+[[105,58,20],[66,70,18],[144,70,18],[40,94,17],[84,96,20],[126,96,20],[170,94,17],
+ [60,122,18],[105,124,21],[150,122,18],[82,146,16],[128,146,16],[105,84,18]]
  .forEach(r=>roses.push({x:r[0],y:r[1],r:r[2],ph:R()*6.28}));
+const bloomOrder=[...roses].sort((a,b)=>b.x-a.x);
 
 function drawRose(x,y,r,grow,ph){
   if(grow<=0)return;
@@ -125,10 +126,9 @@ function envelopeState(open){
     s.strokeStyle='#b91c1c';s.lineWidth=1.7;
     s.beginPath();s.moveTo(x,y);s.lineTo(x+w/2,y+h*.56);s.lineTo(x+w,y);s.stroke();
   }
-  const split=open;
   [-1,1].forEach(side=>{
-    const sx=x+w/2+side*split*20,sy=y+h*.52+split*split*64;
-    s.save();s.translate(sx,sy);s.rotate(side*split*.95);
+    const sx=x+w/2+side*open*20,sy=y+h*.52+open*open*64;
+    s.save();s.translate(sx,sy);s.rotate(side*open*.95);
     s.fillStyle='#7f1d1d';s.beginPath();
     for(let i=0;i<14;i++){const a=i/14*6.283,rr=16+(i%2?2.8:-1.3);
       s[i?'lineTo':'moveTo'](Math.cos(a)*rr,Math.sin(a)*rr);}
@@ -151,46 +151,68 @@ function envelopeState(open){
     s.beginPath();s.moveTo(hx-5.9,hy+1.3);s.lineTo(hx+5.9,hy+1.3);s.lineTo(hx,hy+8.8);s.fill();});
 }
 
-function bouquetState(roseGrow,bowOn){
+// buket: atas lebar bentuk hati, menyempit ke simpul, bawah mekar kaya rok
+function bouquetState(bloom,bowOn){
   s.clearRect(0,0,SW,SH);
-  s.fillStyle='#052e16';
-  s.beginPath();s.ellipse(105,113,77,70,0,0,6.29);s.fill();
+  // rumpun daun bentuk hati lebar
+  s.fillStyle='#052e16';s.beginPath();
+  s.moveTo(105,168);
+  s.bezierCurveTo(28,140,14,92,26,58);
+  s.bezierCurveTo(36,30,72,26,92,44);
+  s.bezierCurveTo(100,50,110,50,118,44);
+  s.bezierCurveTo(138,26,174,30,184,58);
+  s.bezierCurveTo(196,92,182,140,105,168);
+  s.fill();
   leaves.forEach(L=>{s.fillStyle=L.c;s.beginPath();
     s.ellipse(L.x,L.y,L.l,L.w,L.a,0,6.29);s.fill();
     s.strokeStyle='rgba(187,247,208,.25)';s.lineWidth=.7;s.beginPath();
     s.moveTo(L.x-Math.cos(L.a)*L.l,L.y-Math.sin(L.a)*L.l);
     s.lineTo(L.x+Math.cos(L.a)*L.l,L.y+Math.sin(L.a)*L.l);s.stroke();});
+  // kertas: bidang lipatan menyempit ke simpul (105,186)
+  const knot=[105,186];
   const folds=[
-    [[22,71],[57,42],[105,185],'#dcc08f'],[[57,42],[89,57],[105,185],'#cdb07c'],
-    [[89,57],[122,42],[105,185],'#e2c795'],[[122,42],[154,55],[105,185],'#c9ab72'],
-    [[154,55],[188,71],[105,185],'#d8ba87'],[[22,71],[59,157],[105,185],'#c3a26c'],
-    [[188,71],[151,157],[105,185],'#bfa068'],[[59,157],[105,185],[79,245],'#d3b57f'],
-    [[151,157],[105,185],[131,245],'#c8aa72'],[[79,245],[105,185],[131,245],'#e0c48e']];
+    [[10,64],[44,36],knot,'#dcc08f'],[[44,36],[76,50],knot,'#cdb07c'],
+    [[76,50],[105,40],knot,'#e6ca97'],[[105,40],[134,50],knot,'#d3b57f'],
+    [[134,50],[166,36],knot,'#e0c48e'],[[166,36],[200,64],knot,'#c9ab72'],
+    [[10,64],[52,150],knot,'#c3a26c'],[[200,64],[158,150],knot,'#bfa068'],
+    // rok bawah mekar
+    [[52,150],knot,[66,248],'#d8ba87'],[[158,150],knot,[144,248],'#cdb07c'],
+    [[66,248],knot,[92,252],'#e2c795'],[[144,248],knot,[118,252],'#d3b57f'],
+    [[92,252],knot,[118,252],'#e8d0a0']];
   folds.forEach(f=>{s.fillStyle=f[3];s.beginPath();
     s.moveTo(f[0][0],f[0][1]);s.lineTo(f[1][0],f[1][1]);s.lineTo(f[2][0],f[2][1]);s.fill();});
   s.strokeStyle='rgba(110,76,36,.6)';s.lineWidth=1.2;
-  [[22,71],[57,42],[89,57],[122,42],[154,55],[188,71],[59,157],[151,157]].forEach(p=>{
-    s.beginPath();s.moveTo(105,185);s.lineTo(p[0],p[1]);s.stroke();});
-  for(let i=-6;i<=6;i++){s.beginPath();s.moveTo(105,187);s.lineTo(105+i*4.6,241);s.stroke();}
-  s.fillStyle='#e8d0a0';
-  s.beginPath();s.moveTo(22,71);s.lineTo(57,42);s.lineTo(68,60);s.lineTo(37,88);s.fill();
-  s.beginPath();s.moveTo(188,71);s.lineTo(154,55);s.lineTo(144,73);s.lineTo(174,88);s.fill();
+  [[10,64],[44,36],[76,50],[105,40],[134,50],[166,36],[200,64],[52,150],[158,150],
+   [66,248],[92,252],[118,252],[144,248]].forEach(p=>{
+    s.beginPath();s.moveTo(knot[0],knot[1]);s.lineTo(p[0],p[1]);s.stroke();});
+  // tepi kertas atas melipat keluar
+  s.fillStyle='#eed6a4';
+  s.beginPath();s.moveTo(10,64);s.lineTo(44,36);s.lineTo(56,54);s.lineTo(26,84);s.fill();
+  s.beginPath();s.moveTo(200,64);s.lineTo(166,36);s.lineTo(154,54);s.lineTo(184,84);s.fill();
+  s.beginPath();s.moveTo(76,50);s.lineTo(105,40);s.lineTo(105,58);s.lineTo(84,64);s.fill();
+  // sisi kertas menimpa tepi daun
   s.fillStyle='#cdb07c';
-  s.beginPath();s.moveTo(22,71);s.lineTo(59,157);s.lineTo(92,179);s.lineTo(49,102);s.fill();
+  s.beginPath();s.moveTo(10,64);s.lineTo(52,150);s.lineTo(88,178);s.lineTo(42,100);s.fill();
   s.fillStyle='#c3a26c';
-  s.beginPath();s.moveTo(188,71);s.lineTo(151,157);s.lineTo(118,179);s.lineTo(161,102);s.fill();
-  // kuncup kecil sebelum mekar penuh
-  roses.forEach((r,i)=>{
-    if(roseGrow<1){
-      s.fillStyle='#991b1b';s.beginPath();
-      s.arc(r.x,r.y,5.5,0,6.29);s.fill();
-      s.fillStyle='#dc2626';s.beginPath();
-      s.arc(r.x-1.5,r.y-1.8,3,0,6.29);s.fill();
+  s.beginPath();s.moveTo(200,64);s.lineTo(158,150);s.lineTo(122,178);s.lineTo(168,100);s.fill();
+  s.strokeStyle='rgba(110,76,36,.5)';
+  s.beginPath();s.moveTo(42,100);s.lineTo(88,178);s.stroke();
+  s.beginPath();s.moveTo(168,100);s.lineTo(122,178);s.stroke();
+  // simpul ikatan
+  s.fillStyle='#b8945e';s.beginPath();s.ellipse(105,188,13,8,0,0,6.29);s.fill();
+  s.strokeStyle='rgba(110,76,36,.7)';
+  s.beginPath();s.ellipse(105,188,13,8,0,0,6.29);s.stroke();
+  // mawar mekar satu-satu sesuai urutan
+  bloomOrder.forEach((r,i)=>{
+    const g=clamp(bloom*roses.length-i,0,1);
+    if(g<1){
+      s.fillStyle='#991b1b';s.beginPath();s.arc(r.x,r.y,5.5,0,6.29);s.fill();
+      s.fillStyle='#dc2626';s.beginPath();s.arc(r.x-1.5,r.y-1.8,3,0,6.29);s.fill();
     }
-    drawRose(r.x,r.y,r.r,roseGrow*1.55-i*.05,r.ph);
+    drawRose(r.x,r.y,r.r,g,r.ph);
   });
   if(bowOn){
-    s.save();s.translate(105,190);
+    s.save();s.translate(105,192);
     [-1,1].forEach(side=>{
       const loop=s.createRadialGradient(side*22,-11,3,side*22,-5,28);
       loop.addColorStop(0,'#f87171');loop.addColorStop(.6,'#dc2626');loop.addColorStop(1,'#7f1d1d');
@@ -206,42 +228,60 @@ function bouquetState(roseGrow,bowOn){
       s.fillStyle='rgba(254,202,202,.85)';s.beginPath();
       s.ellipse(side*25,-13,10,3.1,side*-.45,0,6.29);s.fill();
     });
-    const knot=s.createRadialGradient(-3,-6,2,0,-2,10);
-    knot.addColorStop(0,'#fca5a5');knot.addColorStop(1,'#991b1b');
-    s.fillStyle=knot;s.beginPath();s.arc(0,-2,8.8,0,6.29);s.fill();
+    const knotG=s.createRadialGradient(-3,-6,2,0,-2,10);
+    knotG.addColorStop(0,'#fca5a5');knotG.addColorStop(1,'#991b1b');
+    s.fillStyle=knotG;s.beginPath();s.arc(0,-2,8.8,0,6.29);s.fill();
     s.restore();
   }
 }
 
-// sampling: 5 bentuk, titik yang sama
+// 0 tertutup, 1 terbuka, 2 kuncup, 3-6 mekar bertahap, 7 +pita
 const stateDraws=[
-  ()=>envelopeState(0),        // 0 amplop tertutup
-  ()=>envelopeState(1),        // 1 amplop terbuka
-  ()=>bouquetState(0,false),   // 2 kertas + daun + kuncup
-  ()=>bouquetState(1,false),   // 3 mawar mekar
-  ()=>bouquetState(1,true)];   // 4 + pita
+  ()=>envelopeState(0),()=>envelopeState(1),
+  ()=>bouquetState(0,false),()=>bouquetState(.28,false),
+  ()=>bouquetState(.55,false),()=>bouquetState(.8,false),
+  ()=>bouquetState(1,false),()=>bouquetState(1,true)];
 const STEP=2;
-const rawStates=stateDraws.map(fn=>{
-  fn();return s.getImageData(0,0,SW,SH).data;
-});
+const rawStates=stateDraws.map(fn=>{fn();return s.getImageData(0,0,SW,SH).data;});
 const cells=[];
 for(let y=0;y<SH;y+=STEP)for(let x=0;x<SW;x+=STEP){
   const i=(y*SW+x)*4;
   const cols=rawStates.map(d=>[d[i],d[i+1],d[i+2],d[i+3]/255]);
   if(cols.every(c=>c[3]<.15))continue;
+  const sa=R()*6.283,sr=Math.sqrt(R());
   cells.push({x,y,cols,rand:R(),grain:.85+R()*.3,
-    swirlA:R()*6.283,swirlR:6+R()*22});
+    swirlA:R()*6.283,swirlR:5+R()*18,
+    scatX:105+Math.cos(sa)*sr*96,scatY:112+Math.sin(sa)*sr*104,
+    scatCol:cols[1][3]>.15?cols[1]:cols[2]});
 }
+const SCATTER=-1;
+// jadwal dengan MOMEN DIEM di tiap tahap: [mulai,durasi,dari,ke,mode]
+const morphs=[
+  [1.3,0.85,0,1,'rand'],      // segel ancur, flap kebuka
+  // diem 2.15-3.5 huruf keluar
+  [3.5,1.15,1,SCATTER,'rand'],// bubar beterbangan
+  // diem melayang 4.65-5.15
+  [5.15,1.9,SCATTER,2,'bottom'],// nyusun jadi buket dari bawah
+  // diem kuncup 7.05-7.6
+  [7.6,0.75,2,3,'rand'],      // mawar kanan mekar
+  [8.35,0.75,3,4,'rand'],
+  [9.1,0.75,4,5,'rand'],
+  [9.85,0.8,5,6,'rand'],      // semua mekar
+  // zoom 10.7-12.9, pita muncul di tengah zoom-out
+  [12.1,0.95,6,7,'rand'],
+  // diem For you 13.1-16.0
+  [16.0,1.1,7,SCATTER,'rand'],// bubar lagi
+  [17.35,1.7,SCATTER,1,'top'],// nyusun balik jadi amplop terbuka
+  [19.35,0.8,1,0,'rand']];    // nutup lagi
+const LOOP=20.7;
 
-// huruf & kelopak
 const glyphs=[],chars='abdefhkmnrtvxy♥';
-for(let i=0;i<72;i++)glyphs.push({ch:chars[i%chars.length],delay:i*.032,
+for(let i=0;i<72;i++)glyphs.push({ch:chars[i%chars.length],delay:i*.03,
   ang:R()*6.28,reach:.08+R()*.42,spin:(R()<.5?-1:1)*(2+R()*3),
   size:14+R()*23,col:['#fef3c7','#fda4af','#fbbf24','#ffffff'][i%4]});
 const petals=[];
 for(let i=0;i<85;i++)petals.push({x:R(),y:R(),s:2+R()*5,v:.25+R()*.6,ph:R()*6.28});
 
-// code: ngetik + scroll mulus ngikutin baris aktif
 const codeLines=[
 "def wax_seal(point, seconds):",
 "    ring = np.exp(-((point.r - 0.18) / 0.10) ** 2)",
@@ -281,7 +321,7 @@ const hi=l=>esc(l)
 let lastBudget=-1;
 function drawCode(t){
   const total=codeLines.join('\n').length;
-  const budget=Math.floor(clamp(t/15.4,0,1)*total);
+  const budget=Math.floor(clamp(t/19.8,0,1)*total);
   if(budget===lastBudget)return;lastBudget=budget;
   let b=budget;const out=[];
   for(let i=0;i<codeLines.length&&b>0;i++){
@@ -291,26 +331,15 @@ function drawCode(t){
   }
   codeEl.innerHTML=out.join('\n');
   const boxH=H*.28-31,lineH=10*1.62;
-  const y=Math.min(0,boxH-out.length*lineH-4);
-  codeEl.style.transform='translateY('+y+'px)';
+  codeEl.style.transform='translateY('+Math.min(0,boxH-out.length*lineH-4)+'px)';
 }
-
-// jadwal morph: [mulai, durasi, dari, ke, mode urutan]
-const morphs=[
-  [1.3,0.8,0,1,'rand'],
-  [3.6,2.0,1,2,'bottom'],   // buket nyusun dari bawah
-  [5.7,2.0,2,3,'rand'],
-  [10.2,0.9,3,4,'rand'],
-  [14.9,1.5,4,1,'top'],     // bubar balik jadi amplop
-  [16.4,0.7,1,0,'rand']];
-const LOOP=17.3;
 
 let start=performance.now();
 function loop(now){
   let t=(now-start)/1000;
   if(t>LOOP){start=now;t=0;lastBudget=-1;}
   const bg=ctx.createRadialGradient(W/2,H*.32,30,W/2,H*.38,H*.85);
-  const warm=ez((t-3.6)/3);
+  const warm=ez((t-4)/3.5);
   bg.addColorStop(0,'rgb('+(24+38*warm|0)+','+(11+12*warm|0)+',7)');
   bg.addColorStop(1,'#040201');
   ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
@@ -321,61 +350,64 @@ function loop(now){
   }
   ctx.globalAlpha=1;
 
-  // geter amplop sebelum kebuka + goyang halus selalu
   let shakeX=0,shakeR=0;
   if(t>.85&&t<1.35){
     const amp=Math.sin((t-.85)/.5*Math.PI)*5;
     shakeX=Math.sin(t*46)*amp;shakeR=Math.sin(t*38)*.022*(amp/5);
   }
-  const floatY=Math.sin(now/1400)*3;
-  // zoom
+  const floatY=Math.sin(now/1500)*3;
   let zoom=1;
-  if(t>7.8&&t<=9.4)zoom=1+eio((t-7.8)/1.6)*.9;
-  else if(t>9.4&&t<=10.8)zoom=1.9-eio((t-9.4)/1.4)*.9;
+  if(t>10.7&&t<=11.9)zoom=1+eio((t-10.7)/1.2)*.9;
+  else if(t>11.9&&t<=13.1)zoom=1.9-eio((t-11.9)/1.2)*.9;
 
   const cell=Math.min(W*.97/(SW/STEP),H*.605/(SH/STEP));
   const ox=W/2,oy=H*.04+(SH/STEP*cell)/2+floatY;
   const mouthX=SW/2,mouthY=104;
 
-  // tentukan morph aktif
   let from=0,to=0,mp=1,mode='rand';
   for(const m of morphs){
-    if(t>=m[0]&&t<m[0]+m[1]){from=m[2];to=m[3];mode=m[4];
-      mp=(t-m[0])/m[1];break;}
+    if(t>=m[0]&&t<m[0]+m[1]){from=m[2];to=m[3];mode=m[4];mp=(t-m[0])/m[1];break;}
     if(t>=m[0]+m[1]){from=m[3];to=m[3];mp=1;}
   }
+  const scattered=(from===SCATTER&&to===SCATTER);
   ctx.save();
   ctx.translate(ox+shakeX,oy);ctx.rotate(shakeR);ctx.scale(zoom,zoom);
   for(const c of cells){
-    const A=c.cols[from],B=c.cols[to];
-    let order=c.rand*.45;
-    if(mode==='bottom')order=(1-c.y/SH)*.62+c.rand*.3;
-    if(mode==='top')order=(c.y/SH)*.55+c.rand*.3;
+    const A=from===SCATTER?c.scatCol:c.cols[from];
+    const B=to===SCATTER?c.scatCol:c.cols[to];
+    let order=c.rand*.42;
+    if(mode==='bottom')order=(1-c.y/SH)*.6+c.rand*.28;
+    if(mode==='top')order=(c.y/SH)*.52+c.rand*.28;
     const p=eio(clamp((mp-order)/Math.max(.05,1-order),0,1));
     const a=lerp(A[3],B[3],p);
     if(a<.04)continue;
-    // titik yang belum ada / sudah hilang lewat mulut amplop
-    const ax=A[3]<.15?mouthX:c.x, ay=A[3]<.15?mouthY:c.y;
-    const bx=B[3]<.15?mouthX:c.x, by=B[3]<.15?mouthY:c.y;
+    let ax,ay,bx,by;
+    if(from===SCATTER){ax=c.scatX;ay=c.scatY;}
+    else if(A[3]<.15){ax=mouthX;ay=mouthY;}
+    else{ax=c.x;ay=c.y;}
+    if(to===SCATTER){bx=c.scatX;by=c.scatY;}
+    else if(B[3]<.15){bx=mouthX;by=mouthY;}
+    else{bx=c.x;by=c.y;}
     const sw=Math.sin(p*Math.PI);
-    const px=lerp(ax,bx,p)+Math.cos(c.swirlA+p*4)*c.swirlR*sw;
-    const py=lerp(ay,by,p)+Math.sin(c.swirlA+p*4)*c.swirlR*sw-sw*14;
-    const r=lerp(A[0],B[0],p)*c.grain;
-    const g=lerp(A[1],B[1],p)*c.grain;
-    const b=lerp(A[2],B[2],p)*c.grain;
+    // pas bubar melayang, titiknya napas pelan
+    const drift=scattered?Math.sin(now/900+c.rand*40)*2.2:0;
+    const px=lerp(ax,bx,p)+Math.cos(c.swirlA+p*4)*c.swirlR*sw+drift;
+    const py=lerp(ay,by,p)+Math.sin(c.swirlA+p*4)*c.swirlR*sw-sw*12+drift*.6;
     ctx.globalAlpha=a;
-    ctx.fillStyle='rgb('+Math.min(255,r|0)+','+Math.min(255,g|0)+','+Math.min(255,b|0)+')';
+    ctx.fillStyle='rgb('+
+      Math.min(255,lerp(A[0],B[0],p)*c.grain|0)+','+
+      Math.min(255,lerp(A[1],B[1],p)*c.grain|0)+','+
+      Math.min(255,lerp(A[2],B[2],p)*c.grain|0)+')';
     const sx=(px-SW/2)/STEP*cell,sy=(py-SH/2)/STEP*cell;
-    const sz=cell*(.92+sw*.5);
+    const sz=cell*(.92+sw*.45);
     ctx.fillRect(sx-sz/2,sy-sz/2,sz,sz);
   }
   ctx.restore();
   ctx.globalAlpha=1;
 
-  // huruf keluar dari mulut amplop
   const mx=W/2,my=H*.04+104/STEP*cell+floatY;
   glyphs.forEach(g=>{
-    const age=clamp((t-1.75-g.delay)/2.7,0,1);
+    const age=clamp((t-1.8-g.delay)/2.8,0,1);
     if(age<=0||age>=1)return;
     const a=g.ang+g.spin*age;
     const reach=g.reach*W*Math.sin(age*Math.PI/2);
@@ -389,20 +421,19 @@ function loop(now){
   });
   ctx.globalAlpha=1;
 
-  if(t>10.9&&t<15){
+  if(t>12.6&&t<16.1){
     ctx.fillStyle='rgba(220,38,38,.9)';
     petals.forEach(p=>{
-      const y=((p.y+(t-10.9)*p.v*.07)%1)*H*.72;
+      const y=((p.y+(t-12.6)*p.v*.07)%1)*H*.72;
       const x=p.x*W+Math.sin(now/700+p.ph)*14;
       ctx.save();ctx.translate(x,y);ctx.rotate(now/600+p.ph);
       ctx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);ctx.restore();
     });
   }
 
-  // For you: nulis + sparkle
-  if(t>12&&t<15.1){
-    const reveal=ez((t-12)/1.15);
-    const fade=t>14.6?1-(t-14.6)/.5:1;
+  if(t>13.3&&t<16.2){
+    const reveal=ez((t-13.3)/1.15);
+    const fade=t>15.7?1-(t-15.7)/.5:1;
     ctx.save();ctx.globalAlpha=clamp(fade,0,1);
     ctx.beginPath();ctx.rect(W*.08,H*.575,W*.84*reveal,H*.11);ctx.clip();
     ctx.font='italic 700 '+Math.min(W*.15,66)+'px "Brush Script MT","Segoe Script",Georgia,cursive';
