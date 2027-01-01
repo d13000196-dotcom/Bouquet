@@ -8,45 +8,133 @@
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{height:100%;overflow:hidden;background:#000}
 #scene{position:fixed;inset:0;width:100%;height:100%;display:block}
+#codeWrap{position:fixed;left:0;right:0;bottom:0;height:27vh;overflow:hidden;z-index:5;
+  background:linear-gradient(to bottom,transparent,#000 18%);pointer-events:none}
+#code{position:absolute;left:10px;top:0;white-space:pre;
+  font:11px/1.55 "Courier New",monospace;color:#e5e7eb;text-shadow:0 1px 2px #000}
+#code .ln{color:#6b7280}
 </style>
 </head>
 <body>
 <canvas id="scene"></canvas>
+<div id="codeWrap"><div id="code"></div></div>
 <script>
 const cv=document.getElementById('scene'),ctx=cv.getContext('2d');
-let W,H,stars=[],roses=[],leaves=[],petals=[],sparks=[],sweep=[];
+let W,H,stars=[];
 function resize(){
-  const DPR=Math.min(devicePixelRatio||1,2);
+  const DPR=Math.min(devicePixelRatio||1,1.6);
   W=innerWidth;H=innerHeight;
   cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);
-  stars=Array.from({length:260},()=>({x:Math.random()*W,y:Math.random()*H*.85,r:Math.random()*1.2+.3,ph:Math.random()*6.28}));
-  buildBouquet();
-}
-function buildBouquet(){
-  roses=[];leaves=[];
-  const cx=W/2,cy=H*.40,rx=Math.min(W*.40,330),ry=rx*.52;
-  // susunan mawar bentuk kubah, rapat
-  const rows=7;
-  for(let r=0;r<rows;r++){
-    const v=r/(rows-1),y=cy-ry+v*ry*1.55;
-    const half=rx*Math.sqrt(Math.max(0,1-Math.pow((v-.42)/.72,2)))*.96;
-    const n=Math.max(3,Math.round(half/(rx*.115)));
-    for(let i=0;i<n;i++){
-      const u=n===1?0:(i/(n-1))*2-1;
-      roses.push({x:cx+u*half+(Math.random()-.5)*8,y:y+(Math.random()-.5)*7,
-        r:rx*(.105+Math.random()*.025),seed:Math.random()*100,
-        delay:3.1+v*2.6+Math.abs(u)*.7+Math.random()*.5});
-    }
-  }
-  roses.sort((a,b)=>a.y-b.y);
-  for(let i=0;i<26;i++){
-    const a=Math.random()*6.28,d=.55+Math.random()*.5;
-    leaves.push({x:cx+Math.cos(a)*rx*d,y:cy+Math.sin(a)*ry*d*.9,
-      a:a+1.2,s:rx*(.09+Math.random()*.05),delay:4+Math.random()*3});
-  }
+  stars=Array.from({length:240},()=>({x:Math.random()*W,y:Math.random()*H*.72,r:Math.random()*1.1+.3,ph:Math.random()*6.28}));
 }
 addEventListener('resize',resize);resize();
 
+// ---------- bangun point cloud 3D ----------
+const pts=[]; // x,y,z, r,g,b, waktu muncul, ukuran
+const R=Math.random;
+function add(x,y,z,r,g,b,t0,s){pts.push({x,y,z,r,g,b,t:t0+(x+1.7)/3.4*1.1,s:s||2});}
+
+// kertas buket: kerucut + bibir zigzag emas
+for(let i=0;i<15000;i++){
+  const th=R()*Math.PI*2,v=Math.pow(R(),.8);
+  const saw=Math.abs((th*15/(Math.PI*2))%1*2-1);
+  const rad=.17+(1.58-.17)*Math.pow(v,.85);
+  const y=-2.0+2.14*v+.34*saw*Math.pow(v,14);
+  const x=rad*Math.cos(th),z=rad*Math.sin(th);
+  const shade=.55+.45*Math.cos(th-.7);
+  if(v>.965||(v>.90&&v<.915)){ // garis emas
+    const k=.7+.5*saw;add(x,y,z,228*k,184*k,98*k,.9,2.2);
+  }else{
+    const k=shade*(26+30*v);
+    add(x,y,z,k,k*.92,k*1.15,.7);
+  }
+}
+// kerah ruffle di bawah mawar
+for(let i=0;i<3500;i++){
+  const th=R()*Math.PI*2,v=R();
+  const rad=1.28+.26*v+.05*Math.sin(th*26)*v;
+  const y=.16-.34*v*v;
+  const k=.5+.5*Math.cos(th-.7);
+  add(rad*Math.cos(th),y,rad*Math.sin(th),40*k+14,34*k+12,44*k+16,1.5);
+}
+// mawar: 52 kuntum di kubah
+const NROSE=52;
+for(let i=0;i<NROSE;i++){
+  const rho=Math.sqrt((i+.5)/NROSE),th=i*2.39996;
+  const cx=1.36*rho*Math.cos(th),cz=1.36*rho*Math.sin(th);
+  const cy=.14+.80*(1-rho*rho);
+  const size=.30*(.94+R()*.14),turn=R()*6.28;
+  const start=2.6+rho*2.4;
+  for(let j=0;j<520;j++){
+    const f=Math.pow(R(),.6),a=turn+R()*6.283;
+    const rr=size*f;
+    const lip=Math.pow(Math.max(0,f-.68)/.32,2);
+    const x=cx+Math.cos(a)*rr;
+    const z=cz+Math.sin(a)*rr;
+    const y=cy+size*(.55*(1-f*f)-.28*lip)+Math.sin(a*3+f*14)*size*.05;
+    const spiral=.72+.28*Math.sin(a*2+f*16);
+    const tone=Math.min(1,.25+f*.75)*spiral;
+    add(x,y,z,90+190*tone,8+42*tone,16+44*tone,start,2.1);
+  }
+}
+// daun nyelip di sela mawar
+for(let i=0;i<20;i++){
+  const rho=.82+R()*.2,th=R()*6.283;
+  const bx=1.36*rho*Math.cos(th),bz=1.36*rho*Math.sin(th);
+  const by=.16+.80*(1-rho*rho);
+  const dx=Math.cos(th),dz=Math.sin(th);
+  for(let j=0;j<170;j++){
+    const s=R(),u=(R()-.5)*.26*Math.sin(Math.PI*s);
+    const x=bx+dx*s*.42-dz*u, z=bz+dz*s*.42+dx*u;
+    const y=by+s*.30-Math.abs(u)*.5;
+    const k=.6+.6*s;
+    add(x,y,z,34*k,130*k,44*k,4.2+R()*1.6);
+  }
+}
+// pita: dua loop + ekor, di bawah simpul kertas
+[-1,1].forEach(side=>{
+  for(let i=0;i<2600;i++){
+    const a=R()*6.283,v=(R()-.5)*.30;
+    const x=side*.42+Math.cos(a)*.40;
+    const y=-2.42+Math.sin(a)*.24+v*Math.cos(a);
+    const z=Math.sin(a)*.16+v;
+    const k=.55+.55*Math.max(0,Math.sin(a+1));
+    add(x,y,z,120+135*k,10+34*k,20+36*k,8.0,2.2);
+  }
+  for(let i=0;i<900;i++){
+    const s=R(),u=(R()-.5)*.20*(1-s*.4);
+    add(side*(.10+s*.34)+u,-2.52-s*.55,u*.6,150+70*(1-s),14,26,8.3);
+  }
+});
+for(let i=0;i<700;i++){const a=R()*6.283,v=R()*.13;
+  add(Math.cos(a)*v,-2.42+Math.sin(a)*v*.8,Math.sin(a)*.08,215,28,42,8.1,2.2);}
+pts.sort((a,b)=>a.z-b.z);
+
+// ---------- bulan bertekstur awan ----------
+const moonBlobs=Array.from({length:260},()=>({a:R()*6.283,d:Math.sqrt(R())*.92,r:.06+R()*.20,g:120+R()*120}));
+function drawMoon(t){
+  const mx=W*.30,my=H*.155,mr=Math.min(W,H)*.125;
+  const glow=ctx.createRadialGradient(mx,my,mr*.5,mx,my,mr*2.3);
+  glow.addColorStop(0,'rgba(226,232,240,'+(.30+.12*Math.min(1,t))+')');
+  glow.addColorStop(1,'rgba(226,232,240,0)');
+  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(mx,my,mr*2.3,0,6.29);ctx.fill();
+  ctx.save();ctx.beginPath();ctx.arc(mx,my,mr,0,6.29);ctx.clip();
+  ctx.fillStyle='#cfd4de';ctx.fillRect(mx-mr,my-mr,mr*2,mr*2);
+  moonBlobs.forEach(b=>{
+    const x=mx+Math.cos(b.a)*b.d*mr,y=my+Math.sin(b.a)*b.d*mr*.96;
+    const g=ctx.createRadialGradient(x,y,0,x,y,b.r*mr);
+    g.addColorStop(0,'rgba('+b.g+','+b.g+','+(b.g+8)+',.55)');
+    g.addColorStop(1,'rgba('+b.g+','+b.g+','+b.g+',0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,b.r*mr,0,6.29);ctx.fill();
+  });
+  const sh=ctx.createRadialGradient(mx-mr*.4,my-mr*.4,mr*.2,mx,my,mr*1.25);
+  sh.addColorStop(0,'rgba(255,255,255,.35)');sh.addColorStop(.75,'rgba(0,0,0,0)');
+  sh.addColorStop(1,'rgba(20,24,40,.45)');
+  ctx.fillStyle=sh;ctx.fillRect(mx-mr,my-mr,mr*2,mr*2);
+  ctx.restore();
+}
+
+// ---------- code bawah: scroll mulus ----------
 const codeLines=[
 "def rose(center, axis, size, hue, start):",
 "    g = group(center, start, True)",
@@ -61,7 +149,8 @@ const codeLines=[
 "        r = R * np.sin(v * np.pi / 2) ** .6 + .24 * f * lip",
 "        y = (.78 - .42 * f) * v ** 1.45 - .24 * f * lip",
 "        th = turn + i * 2.39996 + u * (1.45 - .42 * f)",
-"        p = center + size * (r * np.cos(th)[:, :, None] * a + r * np.sin(th)[:, :, None] * b)",
+"        p = center + size * (r * np.cos(th)[:, :, None] * a",
+"                             + r * np.sin(th)[:, :, None] * b)",
 "        tone = np.clip(f * .55 + v * .45, 0, 1)[:, :, None]",
 "        col = np.array([86, 0, 8]) + np.array([255, 66, 78]) * hue * tone",
 "        rim = np.clip((v - .87) / .13, 0, 1)[:, :, None]",
@@ -69,23 +158,26 @@ const codeLines=[
 "        add(p, np.clip(col, 0, 255), g)",
 "DOME, N = 1.36, 52",
 "def dome(rho, th):",
-"    return np.array([DOME * rho * math.cos(th), .12 + .82 * (1 - rho * rho), DOME * rho * math.sin(th)])",
+"    return np.array([DOME * rho * math.cos(th),",
+"                     .12 + .82 * (1 - rho * rho),",
+"                     DOME * rho * math.sin(th)])",
 "for i in range(N):",
 "    rho, th = math.sqrt((i + .5) / N), i * 2.39996",
 "    pos = dome(rho, th)",
 "    axis = (1.25 * rho * math.cos(th), 1, 1.25 * rho * math.sin(th))",
-"    rose(pos, axis, .31 * rng.uniform(.94, 1.08), rng.uniform(.8, 1.05), .8 + rho * 1.5)",
+"    rose(pos, axis, .31 * rng.uniform(.94, 1.08),",
+"         rng.uniform(.8, 1.05), .8 + rho * 1.5)",
 "# leaves peeking between the roses",
 "for i in range(20):",
 "    rho, th = rng.uniform(.85, 1), rng.uniform(0, TAU)",
 "    base = dome(rho, th)",
 "    d = np.array([math.cos(th), .7, math.sin(th)])",
-"    p = base + d * (s * .5)[:, None] + side * (.13 * np.sin(np.pi * s))[:, None]",
-"    col = np.array([46, 122, 40]) * (1 - .35 * np.exp(-((u) ** 2)))",
+"    p = base + d * (s * .5)[:, None]",
+"    col = np.array([46, 122, 40]) * (1 - .35 * np.exp(-(u ** 2)))",
 "def cone(y0, y1, r0, r1, tip, spikes, phase, color, edge, start):",
 "    q, t = np.meshgrid(np.linspace(0, TAU, 1300), np.linspace(0, 1, 90))",
 "    saw = np.abs((q * spikes / TAU + phase) % 1 * 2 - 1)",
-"    r = r0 + (r1 - r0) * t ** .8 * (1 + .03 * np.sin(q * spikes * 2) * t)",
+"    r = r0 + (r1 - r0) * t ** .8",
 "    y = y0 + (y1 - y0) * t + tip * saw * t ** 12",
 "    p = np.stack([r * np.cos(q), y, r * np.sin(q)], -1)",
 "    line = (t > .972) | ((t > .9) & (t < .912))",
@@ -99,239 +191,82 @@ const codeLines=[
 "# ruffled collar just under the roses",
 "q, t = np.meshgrid(np.linspace(0, TAU, 1300), np.linspace(0, 1, 60))",
 "r = 1.3 + .24 * t + .05 * np.sin(q * 26) * t",
-"y = .14 - .42 * t ** 1.45 - .24 * t * lip - .13 * u ** 2 * v * f",
-"col = np.clip(col, 0, 255)"
-];
+"y = .14 - .42 * t ** 1.45 - .13 * u ** 2 * v * f",
+"col = np.clip(col, 0, 255)"];
+const codeEl=document.getElementById('code');
+codeEl.innerHTML=codeLines.map((l,i)=>
+  '<span class="ln">'+String(i+1).padStart(2,' ')+'</span>  '+
+  l.replace(/&/g,'&amp;').replace(/</g,'&lt;')).join('\n');
+const LINE_H=11*1.55;
 function drawCode(t){
-  ctx.font='12px "Courier New",monospace';ctx.textAlign='left';
-  const lh=17,visible=Math.floor(H*.30/lh);
-  const progress=Math.min(1,t/12.5);
-  const totalShown=Math.floor(codeLines.length*progress)+visible;
-  const startLine=Math.max(0,totalShown-visible);
-  for(let i=0;i<visible;i++){
-    const idx=startLine+i;if(idx>=codeLines.length)break;
-    const y=H*.70+i*lh;
-    ctx.fillStyle='rgba(226,232,240,.88)';
-    ctx.fillText((idx+1)+'  '+codeLines[idx],14,y);
+  const wrapH=H*.27;
+  const total=codeLines.length*LINE_H;
+  const prog=Math.min(1,t/13);
+  const y=wrapH*.55-prog*(total-wrapH*.4);
+  codeEl.style.transform='translateY('+y+'px)';
+}
+
+// gelombang sapuan partikel
+let waves=[],petals=[];
+function spawnWaves(t){
+  if(t<.4||t>8.4)return;
+  const cols=['255,255,255','251,160,175','251,113,133','120,220,150','253,224,171'];
+  for(let i=0;i<7;i++){
+    const band=Math.floor(R()*5);
+    waves.push({x:-30-R()*80,y:H*(.20+band*.085)+(R()-.5)*22,
+      vx:9+R()*8,life:1,color:cols[band],r:1+R()*2});
   }
 }
-function drawMoon(t){
-  const mx=W*.30,my=H*.15,mr=Math.min(W,H)*.115;
-  const glow=ctx.createRadialGradient(mx,my,mr*.6,mx,my,mr*2.1);
-  glow.addColorStop(0,'rgba(226,232,240,.35)');glow.addColorStop(1,'rgba(226,232,240,0)');
-  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(mx,my,mr*2.1,0,6.29);ctx.fill();
-  const g=ctx.createRadialGradient(mx-mr*.35,my-mr*.35,mr*.1,mx,my,mr);
-  g.addColorStop(0,'#ffffff');g.addColorStop(.7,'#d7dce6');g.addColorStop(1,'#9aa3b5');
-  ctx.fillStyle=g;ctx.beginPath();ctx.arc(mx,my,mr,0,6.29);ctx.fill();
-  ctx.save();ctx.beginPath();ctx.arc(mx,my,mr,0,6.29);ctx.clip();
-  const craters=[[-.3,-.25,.22],[.25,-.4,.16],[.4,.15,.26],[-.15,.35,.18],[.05,.02,.13],[-.5,.15,.14],[.55,-.15,.12]];
-  craters.forEach(c=>{
-    ctx.fillStyle='rgba(120,130,150,.35)';
-    ctx.beginPath();ctx.arc(mx+c[0]*mr,my+c[1]*mr,c[2]*mr,0,6.29);ctx.fill();
-    ctx.fillStyle='rgba(255,255,255,.25)';
-    ctx.beginPath();ctx.arc(mx+c[0]*mr-3,my+c[1]*mr-3,c[2]*mr*.7,0,6.29);ctx.fill();
-  });
-  // pita awan tipis melintang bulan
-  ctx.fillStyle='rgba(30,35,50,.20)';
-  for(let i=0;i<4;i++)ctx.fillRect(mx-mr,my-mr*.45+i*mr*.32,mr*2,mr*.11);
-  ctx.restore();
-}
-function ease(x){x=Math.max(0,Math.min(1,x));return 1-Math.pow(1-x,3);}
-function drawWrapper(t){
-  const cx=W/2,topY=H*.40,botY=H*.665;
-  const rx=Math.min(W*.44,365);
-  const grow=ease((t-.7)/2.2);
-  if(grow<=0)return;
-  const curRx=rx*grow,curTop=botY-(botY-topY)*grow;
-  // kertas hitam kerucut
-  const g=ctx.createLinearGradient(cx-curRx,0,cx+curRx,0);
-  g.addColorStop(0,'#050507');g.addColorStop(.35,'#26262e');g.addColorStop(.55,'#101014');g.addColorStop(1,'#000');
-  ctx.fillStyle=g;ctx.beginPath();
-  ctx.moveTo(cx-curRx,curTop);
-  // tepi atas zigzag
-  const spikes=17;
-  for(let i=0;i<=spikes;i++){
-    const x=cx-curRx+curRx*2*i/spikes;
-    const dip=Math.abs(i/spikes-.5)*2;
-    const y=curTop+Math.pow(dip,2)*rx*.16-(i%2?rx*.075:0);
-    ctx.lineTo(x,y);
-  }
-  ctx.quadraticCurveTo(cx+curRx*.45,botY-rx*.10,cx+16,botY);
-  ctx.lineTo(cx-16,botY);
-  ctx.quadraticCurveTo(cx-curRx*.45,botY-rx*.10,cx-curRx,curTop);
-  ctx.closePath();ctx.fill();
-  // lipatan kertas
-  ctx.strokeStyle='rgba(255,255,255,.07)';ctx.lineWidth=2;
-  for(let i=-6;i<=6;i++){ctx.beginPath();
-    ctx.moveTo(cx+i*curRx/6.5,curTop+Math.abs(i)*rx*.018);
-    ctx.quadraticCurveTo(cx+i*curRx/14,(curTop+botY)/2,cx,botY);ctx.stroke();}
-  // garis emas zigzag dua lapis
-  [0,16].forEach(off=>{
-    ctx.strokeStyle=off?'rgba(212,175,55,.75)':'#e8c766';ctx.lineWidth=off?2:3.2;
-    ctx.beginPath();
-    for(let i=0;i<=spikes*2;i++){
-      const x=cx-curRx+curRx*2*i/(spikes*2);
-      const dip=Math.abs(i/(spikes*2)-.5)*2;
-      const y=curTop+off+Math.pow(dip,2)*rx*.16-(i%2?rx*.075:0);
-      i?ctx.lineTo(x,y):ctx.moveTo(x,y);
-    }
-    ctx.stroke();
-  });
-  // simpul emas kecil di ujung bawah
-  ctx.strokeStyle='#e8c766';ctx.lineWidth=2.4;
-  ctx.beginPath();ctx.ellipse(cx,botY+4,17,7,0,0,6.29);ctx.stroke();
-  ctx.beginPath();ctx.ellipse(cx,botY+4,10,4.5,0,0,6.29);ctx.stroke();
-}
-function drawLeaf(l,t){
-  const s=ease((t-l.delay)/.8);if(s<=0)return;
-  ctx.save();ctx.translate(l.x,l.y);ctx.rotate(l.a);ctx.scale(s,s);
-  const g=ctx.createLinearGradient(0,0,l.s,0);
-  g.addColorStop(0,'#14532d');g.addColorStop(1,'#22c55e');
-  ctx.fillStyle=g;ctx.beginPath();
-  ctx.moveTo(0,0);ctx.quadraticCurveTo(l.s*.5,-l.s*.42,l.s,0);
-  ctx.quadraticCurveTo(l.s*.5,l.s*.42,0,0);ctx.fill();
-  ctx.strokeStyle='rgba(187,247,208,.6)';ctx.lineWidth=1.4;
-  ctx.beginPath();ctx.moveTo(2,0);ctx.lineTo(l.s-3,0);ctx.stroke();
-  ctx.restore();
-}
-function drawRose(r,t){
-  const s=ease((t-r.delay)/.9);if(s<=0)return;
-  const R=r.r*s;
-  ctx.save();ctx.translate(r.x,r.y);
-  // bayangan antar mawar
-  ctx.fillStyle='rgba(60,0,8,.55)';
-  ctx.beginPath();ctx.arc(2,R*.16,R*1.02,0,6.29);ctx.fill();
-  // kelopak luar
-  for(let layer=0;layer<4;layer++){
-    const lr=R*(1-layer*.21),n=7-layer;
-    for(let i=0;i<n;i++){
-      const a=r.seed+i/n*6.283+layer*.55;
-      const px=Math.cos(a)*lr*.42,py=Math.sin(a)*lr*.36;
-      const g=ctx.createRadialGradient(px,py,1,px,py,lr*.72);
-      const dark=layer===0?'#8f0f1d':layer===1?'#b31226':layer===2?'#d61c30':'#e8263c';
-      const lite=layer===0?'#d61c30':layer===1?'#ef3348':layer===2?'#ff4757':'#ff6b7a';
-      g.addColorStop(0,lite);g.addColorStop(1,dark);
-      ctx.fillStyle=g;ctx.beginPath();
-      ctx.ellipse(px,py,lr*.62,lr*.5,a,0,6.29);ctx.fill();
-      ctx.strokeStyle='rgba(90,4,16,.55)';ctx.lineWidth=1.3;ctx.stroke();
-    }
-  }
-  // spiral tengah
-  ctx.strokeStyle='rgba(120,6,20,.85)';ctx.lineWidth=Math.max(1.4,R*.055);ctx.lineCap='round';
-  ctx.beginPath();
-  for(let a=0;a<6.283*2.4;a+=.18){
-    const rr=R*.34*(a/(6.283*2.4));
-    const x=Math.cos(a+r.seed)*rr,y=Math.sin(a+r.seed)*rr*.86;
-    a===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
-  }
-  ctx.stroke();
-  ctx.strokeStyle='rgba(255,150,160,.75)';ctx.lineWidth=Math.max(1,R*.035);
-  ctx.beginPath();ctx.arc(0,0,R*.30,r.seed,r.seed+3.6);ctx.stroke();
-  // kilau titik embun
-  if(Math.sin(t*2+r.seed*7)>.72){
-    ctx.fillStyle='rgba(255,255,255,.95)';
-    ctx.beginPath();ctx.arc(R*.3,-R*.34,1.8,0,6.29);ctx.fill();
-  }
-  ctx.restore();
-}
-function drawBow(t){
-  const s=ease((t-8.2)/.9);if(s<=0)return;
-  const cx=W/2,cy=H*.695,bw=Math.min(W*.17,128)*s,bh=bw*.52;
-  ctx.save();ctx.translate(cx,cy);
-  [-1,1].forEach(side=>{
-    const g=ctx.createLinearGradient(0,-bh,0,bh);
-    g.addColorStop(0,'#ff4757');g.addColorStop(.5,'#d61c30');g.addColorStop(1,'#7f0d1c');
-    ctx.fillStyle=g;ctx.beginPath();
-    ctx.moveTo(0,0);
-    ctx.bezierCurveTo(side*bw*.45,-bh*1.15,side*bw*1.05,-bh*.75,side*bw,0);
-    ctx.bezierCurveTo(side*bw*1.05,bh*.75,side*bw*.45,bh*1.15,0,0);
-    ctx.fill();
-    ctx.strokeStyle='rgba(90,4,16,.7)';ctx.lineWidth=2;ctx.stroke();
-    // lubang tengah loop
-    ctx.fillStyle='#16060a';ctx.beginPath();
-    ctx.ellipse(side*bw*.55,0,bw*.30,bh*.42,side*.25,0,6.29);ctx.fill();
-    ctx.strokeStyle='rgba(255,120,135,.8)';ctx.lineWidth=2.4;ctx.beginPath();
-    ctx.ellipse(side*bw*.55,-2,bw*.30,bh*.42,side*.25,Math.PI*1.05,Math.PI*1.85);ctx.stroke();
-    // ekor pita
-    ctx.fillStyle='#b31226';ctx.beginPath();
-    ctx.moveTo(side*bw*.12,bh*.3);ctx.lineTo(side*bw*.62,bh*1.55);
-    ctx.lineTo(side*bw*.34,bh*1.42);ctx.lineTo(side*bw*.18,bh*1.7);
-    ctx.lineTo(side*bw*.02,bh*.55);ctx.closePath();ctx.fill();
-  });
-  const kg=ctx.createRadialGradient(-4,-5,2,0,0,bw*.24);
-  kg.addColorStop(0,'#ff6b7a');kg.addColorStop(1,'#8f0f1d');
-  ctx.fillStyle=kg;ctx.beginPath();ctx.ellipse(0,0,bw*.20,bh*.52,0,0,6.29);ctx.fill();
-  ctx.strokeStyle='rgba(90,4,16,.7)';ctx.stroke();
-  ctx.restore();
-}
-function spawnSweep(t){
-  // sapuan partikel pink hijau kaya pas buket lagi dibentuk
-  if(t<.6||t>8.6)return;
-  const cx=W/2,rx=Math.min(W*.44,365);
-  for(let i=0;i<26;i++){
-    const band=Math.random();
-    sweep.push({x:cx-rx+Math.random()*rx*.3,
-      y:H*.30+band*H*.30+(Math.random()-.5)*16,
-      vx:5+Math.random()*7,vy:(Math.random()-.5)*.8,life:1,
-      color:band<.22?'rgba(74,222,128,':band<.8?'rgba(251,113,133,':'rgba(255,220,150,',
-      r:1+Math.random()*2.2});
-  }
-}
-function drawParticles(t,dt){
-  spawnSweep(t);
-  ctx.globalCompositeOperation='lighter';
-  sweep=sweep.filter(p=>{
-    p.x+=p.vx;p.y+=p.vy;p.life-=.012;
-    if(p.life<=0||p.x>W+20)return false;
-    ctx.fillStyle=p.color+(p.life*.75)+')';
-    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.29);ctx.fill();return true;
-  });
-  if(Math.random()<.5)sparks.push({x:Math.random()*W,y:Math.random()*H*.75,life:1,r:Math.random()*1.8+.6});
-  sparks=sparks.filter(p=>{p.life-=.02;p.y-=.25;
-    if(p.life<=0)return false;
-    ctx.fillStyle='rgba(253,224,171,'+(p.life*.9)+')';
-    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.29);ctx.fill();return true;});
-  ctx.globalCompositeOperation='source-over';
-  // kelopak merah jatuh
-  if(t>3.4&&Math.random()<.35)
-    petals.push({x:W/2+(Math.random()-.5)*W*.7,y:H*.32+Math.random()*H*.2,
-      vx:(Math.random()-.5)*.8,vy:.7+Math.random()*1.1,rot:Math.random()*6.28,
-      vr:(Math.random()-.5)*.09,s:5+Math.random()*7,ph:Math.random()*6.28});
-  petals=petals.filter(p=>{
-    p.ph+=.05;p.x+=p.vx+Math.sin(p.ph)*1.1;p.y+=p.vy;p.rot+=p.vr;
-    if(p.y>H*.72)return false;
-    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);
-    ctx.fillStyle='rgba(214,28,48,.92)';ctx.beginPath();
-    ctx.moveTo(0,-p.s);ctx.quadraticCurveTo(p.s*.8,-p.s*.2,0,p.s);
-    ctx.quadraticCurveTo(-p.s*.8,-p.s*.2,0,-p.s);ctx.fill();
-    ctx.restore();return true;
-  });
-}
-let start=performance.now(),last=start;
+let start=performance.now();
 function loop(now){
-  const dt=Math.min((now-last)/1000,.033);last=now;
   let t=(now-start)/1000;
-  const LOOP=16;
-  if(t>LOOP){start=now;t=0;petals=[];sweep=[];}
+  if(t>14.5){start=now;t=0;waves=[];petals=[];}
   ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
   stars.forEach(s=>{
-    ctx.globalAlpha=.35+Math.abs(Math.sin(now/900+s.ph))*.65;
+    ctx.globalAlpha=.3+Math.abs(Math.sin(now/900+s.ph))*.7;
     ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,6.29);ctx.fill();
   });
   ctx.globalAlpha=1;
   drawMoon(t);
-  // kamera: zoom in ke mawar di detik 9.5-11.5, balik lagi 12-13.5
+  // kamera zoom
   let zoom=1;
-  if(t>9.5&&t<=11.5)zoom=1+ease((t-9.5)/2)*.42;
-  else if(t>11.5&&t<=13.5)zoom=1.42-ease((t-11.5)/2)*.42;
-  ctx.save();
-  ctx.translate(W/2,H*.46);ctx.scale(zoom,zoom);ctx.translate(-W/2,-H*.46);
-  drawWrapper(t);
-  leaves.forEach(l=>drawLeaf(l,t));
-  roses.forEach(r=>drawRose(r,t));
-  drawBow(t);
-  ctx.restore();
-  drawParticles(t,dt);
+  const ez=x=>{x=Math.max(0,Math.min(1,x));return 1-Math.pow(1-x,3);};
+  if(t>9.3&&t<=11.3)zoom=1+ez((t-9.3)/2)*.55;
+  else if(t>11.3&&t<=13.3)zoom=1.55-ez((t-11.3)/2)*.55;
+  const scale=Math.min(W/3.7,H/5.4)*zoom;
+  const cx=W/2,cy=H*.40+(zoom-1)*H*.10;
+  const tilt=.42;
+  for(let i=0;i<pts.length;i++){
+    const p=pts[i];
+    if(t<p.t)continue;
+    const age=t-p.t;
+    const sx=cx+p.x*scale;
+    const sy=cy-p.y*scale+p.z*scale*tilt;
+    if(sy>H*.78)continue;
+    const glow=age<.35?1+(0.35-age)*2.2:1;
+    ctx.fillStyle='rgb('+Math.min(255,p.r*glow|0)+','+Math.min(255,p.g*glow|0)+','+Math.min(255,p.b*glow|0)+')';
+    const s=p.s*zoom;
+    ctx.fillRect(sx,sy,s,s);
+  }
+  spawnWaves(t);
+  ctx.globalCompositeOperation='lighter';
+  waves=waves.filter(p=>{
+    p.x+=p.vx;p.y+=Math.sin(p.x*.02)*.6;p.life-=.006;
+    if(p.life<=0||p.x>W+30)return false;
+    ctx.fillStyle='rgba('+p.color+','+(p.life*.8)+')';
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.29);ctx.fill();return true;
+  });
+  ctx.globalCompositeOperation='source-over';
+  if(t>3.2&&R()<.4)petals.push({x:cx+(R()-.5)*W*.75,y:H*.26+R()*H*.18,
+    vy:.8+R()*1.2,rot:R()*6.28,vr:(R()-.5)*.09,s:4+R()*6,ph:R()*6.28});
+  petals=petals.filter(p=>{
+    p.ph+=.05;p.x+=Math.sin(p.ph)*1.1;p.y+=p.vy;p.rot+=p.vr;
+    if(p.y>H*.74)return false;
+    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);
+    ctx.fillStyle='rgba(220,30,52,.92)';ctx.beginPath();
+    ctx.moveTo(0,-p.s);ctx.quadraticCurveTo(p.s*.8,-p.s*.2,0,p.s);
+    ctx.quadraticCurveTo(-p.s*.8,-p.s*.2,0,-p.s);ctx.fill();ctx.restore();return true;
+  });
   drawCode(t);
   requestAnimationFrame(loop);
 }
