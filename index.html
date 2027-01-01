@@ -20,12 +20,14 @@ html,body{height:100%;overflow:hidden;background:#070302}
 #code .fn{color:#d2a8ff}
 #code .num{color:#79c0ff}
 #code .con{color:#7ee787}
+#code .str{color:#a5d6ff}
+#code .op{color:#ff7b72}
 #code .var{color:#ffa657}
 </style>
 </head>
 <body>
 <canvas id="scene"></canvas>
-<div id="codeWrap"><div id="dev">daff_exe.dev</div>
+<div id="codeWrap"><div id="dev">golden_rose.dev</div>
 <div id="codeBox"><div id="code"></div></div></div>
 <script>
 const cv=document.getElementById('scene'),ctx=cv.getContext('2d');
@@ -40,14 +42,14 @@ const ez=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 const eio=x=>{x=clamp(x,0,1);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;};
 const lerp=(a,b,t)=>a+(b-a)*t;
 
-const SW=168,SH=204;
+const SW=168,SH=204,STEP=1;
 const src=document.createElement('canvas');src.width=SW;src.height=SH;
 const s=src.getContext('2d',{willReadFrequently:true});
 function beginState(){
   s.setTransform(1,0,0,1,0,0);s.clearRect(0,0,SW,SH);
   s.setTransform(SW/210,0,0,SH/254,0,0);
 }
-// 11 mawar gede kaya video asli
+// 11 mawar gede kaya video asli, bukan 19 kubah rapat
 const roses=[];
 [[105,66,19],[64,78,17],[146,78,17],[42,104,17],[84,102,19],[126,102,19],[168,104,17],
  [62,130,18],[105,128,20],[148,130,18],[105,152,16]]
@@ -140,7 +142,6 @@ function envelopeState(open){
 // hijau tua, simpul berlipat, rok mekar berlipat
 function bouquetState(bloomed,bowOn){
   beginState();
-  // hijau tua bentuk hati
   s.fillStyle='#052e16';s.beginPath();
   s.moveTo(105,172);
   s.bezierCurveTo(26,144,12,94,25,58);
@@ -154,7 +155,6 @@ function bouquetState(bloomed,bowOn){
     s.strokeStyle='rgba(187,247,208,.22)';s.lineWidth=.7;s.beginPath();
     s.moveTo(L.x-Math.cos(L.a)*L.l,L.y-Math.sin(L.a)*L.l);
     s.lineTo(L.x+Math.cos(L.a)*L.l,L.y+Math.sin(L.a)*L.l);s.stroke();});
-  // kertas kraft: bidang lipatan ke simpul
   const knot=[105,190];
   const folds=[
     [[8,66],[42,34],knot,'#dcbc85'],[[42,34],[75,50],knot,'#cda96e'],
@@ -170,28 +170,24 @@ function bouquetState(bloomed,bowOn){
   [[8,66],[42,34],[75,50],[105,38],[135,50],[168,34],[202,66],[50,152],[160,152],
    [64,250],[90,254],[120,254],[146,250]].forEach(p=>{
     s.beginPath();s.moveTo(knot[0],knot[1]);s.lineTo(p[0],p[1]);s.stroke();});
-  // lipatan kerutan rapat di simpul dan rok
   for(let i=-8;i<=8;i++){
     s.beginPath();s.moveTo(105,192);s.lineTo(105+i*5.2,252);s.stroke();
   }
   s.fillStyle='#eed09c';
   s.beginPath();s.moveTo(8,66);s.lineTo(42,34);s.lineTo(54,52);s.lineTo(24,86);s.fill();
   s.beginPath();s.moveTo(202,66);s.lineTo(168,34);s.lineTo(156,52);s.lineTo(186,86);s.fill();
-  // sisi kertas tipis ngikutin lengkung hati
   s.fillStyle='#cda96e';s.beginPath();
   s.moveTo(8,66);s.quadraticCurveTo(28,120,50,152);s.lineTo(86,180);
   s.quadraticCurveTo(46,120,36,88);s.closePath();s.fill();
   s.fillStyle='#c19c5e';s.beginPath();
   s.moveTo(202,66);s.quadraticCurveTo(182,120,160,152);s.lineTo(124,180);
   s.quadraticCurveTo(164,120,174,88);s.closePath();s.fill();
-  // ikatan simpul
   s.fillStyle='#a87f42';s.beginPath();s.ellipse(105,192,14,8.5,0,0,6.29);s.fill();
   s.strokeStyle='rgba(105,72,32,.75)';
   s.beginPath();s.ellipse(105,192,14,8.5,0,0,6.29);s.stroke();
   if(bloomed){
     roses.forEach(r=>drawRose(r.x,r.y,r.r,r.ph));
   }else{
-    // kuncup kecil dulu kaya detik 6,2
     roses.forEach(r=>{
       s.fillStyle='#7f0d0d';s.beginPath();s.arc(r.x,r.y,7,0,6.29);s.fill();
       s.fillStyle='#c01616';s.beginPath();s.arc(r.x-1.8,r.y-2,4.4,0,6.29);s.fill();
@@ -235,14 +231,14 @@ for(let y=0;y<SH;y++)for(let x=0;x<SW;x++){
   cells.push({x,y,cols,rand:R(),grain:.88+R()*.24,
     swirlA:R()*6.283,swirlR:8+R()*30,lift:14+R()*46});
 }
-// santai, gak buru-buru: total 20 detik
+// santai gak buru-buru
 const morphs=[
-  [1.6,1.1,0,1,'rand'],       // flap kebuka pelan
-  [4.6,3.2,1,2,'bottom'],     // bubar ke atas, nyusun dari bawah
-  [8.3,1.9,2,3,'rand'],       // kuncup mekar
-  [12.6,1.1,3,4,'rand'],      // pita dipasang
-  [16.6,2.4,4,1,'top'],       // bubar balik jadi amplop terbuka
-  [19.0,0.9,1,0,'rand']];     // nutup, segel nyatu lagi
+  [1.6,1.1,0,1,'rand'],
+  [4.6,3.2,1,2,'bottom'],
+  [8.3,1.9,2,3,'rand'],
+  [12.6,1.1,3,4,'rand'],
+  [16.6,2.4,4,1,'top'],
+  [19.0,0.9,1,0,'rand']];
 const LOOP=20.6;
 
 const glyphs=[],chars='abdefhkmnrtvxy♥';
@@ -252,7 +248,7 @@ for(let i=0;i<76;i++)glyphs.push({ch:chars[i%chars.length],delay:i*.035,
 const petals=[];
 for(let i=0;i<85;i++)petals.push({x:R(),y:R(),s:2+R()*5,v:.25+R()*.6,ph:R()*6.28});
 
-// For you dari titik-titik pink kaya aslinya
+// For you dari titik-titik pink
 const fyCanvas=document.createElement('canvas');
 fyCanvas.width=300;fyCanvas.height=80;
 const fy=fyCanvas.getContext('2d',{willReadFrequently:true});
@@ -265,6 +261,8 @@ for(let y=0;y<80;y+=2)for(let x=0;x<300;x+=2){
   if(fyData[(y*300+x)*4+3]>90)fyDots.push({x:x/300,y:y/80,rand:R()});
 }
 
+// code warna GitHub: keyword merah, fungsi ungu, angka biru,
+// konstanta ijo, variabel oren, string biru muda
 const codeLines=[
 "def wax_seal(point, seconds):",
 "    ring = np.exp(-((point.r - 0.18) / 0.10) ** 2)",
@@ -405,7 +403,6 @@ function loop(now){
     const ax=A[3]<.15?mouthX:c.x, ay=A[3]<.15?mouthY:c.y;
     const bx=B[3]<.15?mouthX:c.x, by=B[3]<.15?mouthY:c.y;
     const sw=Math.sin(p*Math.PI);
-    // bubar ke atas dulu kaya awan, baru turun nyusun
     const px=lerp(ax,bx,p)+Math.cos(c.swirlA+p*5)*c.swirlR*sw;
     const py=lerp(ay,by,p)+Math.sin(c.swirlA+p*5)*c.swirlR*.7*sw-c.lift*sw;
     ctx.globalAlpha=a;
@@ -420,7 +417,6 @@ function loop(now){
   ctx.restore();
   ctx.globalAlpha=1;
 
-  // segel pecah DI TEMPAT, belahannya turun dikit lalu hilang
   if(t<3.4){
     if(t<1.55){
       const wob=t>1.0?Math.sin(t*38)*.05*((t-1.0)/.55):0;
@@ -431,9 +427,8 @@ function loop(now){
       drawHeartSeal(sealHomeX,sealHomeY+split*H*.035,sealScale,0,split,clamp(fade,0,1));
     }
   }else if(t>19.15){
-    // segel nyatu lagi pas amplop nutup
     const join=ez((t-19.15)/.75);
-    drawHeartSeal(sealHomeX,sealHomeY+ (1-join)*H*.03,sealScale,0,1-join,join);
+    drawHeartSeal(sealHomeX,sealHomeY+(1-join)*H*.03,sealScale,0,1-join,join);
   }
 
   const mx=W/2,my=H*.03+mouthY*cell+floatY;
@@ -462,7 +457,6 @@ function loop(now){
     });
   }
 
-  // For you titik-titik pink, nulis kiri ke kanan
   if(t>13.9&&t<16.9){
     const reveal=ez((t-13.9)/1.5);
     const fade=t>16.4?1-(t-16.4)/.5:1;
@@ -476,7 +470,6 @@ function loop(now){
       const sz=2.1+d.rand*1.1;
       ctx.fillRect(fx+d.x*fw-sz/2,fy0+d.y*fh-sz/2,sz,sz);
     });
-    // kilau di ujung tulisan
     if(reveal<1){
       ctx.globalAlpha=.9;ctx.fillStyle='#ffffff';
       ctx.shadowColor='#fda4af';ctx.shadowBlur=16;
